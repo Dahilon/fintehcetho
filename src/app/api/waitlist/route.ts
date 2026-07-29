@@ -84,6 +84,8 @@ function waitlistStatusResponse(
     leaderboardRank: Number(entry.leaderboard_rank),
     rewardPolicyVersion: rewardPolicy?.version ?? null,
     rewardPolicyUpdatedAt: rewardPolicy?.updatedAt ?? null,
+    rewardPolicyCode: rewardPolicy?.policyCode ?? null,
+    isInternationalReward: rewardPolicy?.isInternational ?? false,
   };
 }
 

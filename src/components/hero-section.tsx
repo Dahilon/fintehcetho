@@ -29,7 +29,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { AnimatedGroup } from "@/components/ui/animated-group";
 import type { AnimatedGroupVariants } from "@/components/ui/animated-group";
 import { LanguageSelector } from "@/components/language-selector";
-import type { RewardPolicy } from "@/lib/reward-policy";
+import {
+  formatRewardAmount,
+  type RewardPolicy,
+} from "@/lib/reward-policy";
 import { cn } from "@/lib/utils";
 import {
   normalizeNationalPhoneDigits,
@@ -97,6 +100,7 @@ type WaitlistEntry = {
   priorityPoints: number;
   leaderboardPoints: number;
   leaderboardRank: number;
+  isInternationalReward: boolean;
 };
 
 type WaitlistApiResponse = {
@@ -119,6 +123,7 @@ type WaitlistApiResponse = {
   priorityPoints?: number;
   leaderboardPoints?: number;
   leaderboardRank?: number;
+  isInternationalReward?: boolean;
 };
 
 type PublicWaitlistStats = {
@@ -174,6 +179,7 @@ function parseWaitlistEntry(result: WaitlistApiResponse): WaitlistEntry | null {
     priorityPoints: result.priorityPoints,
     leaderboardPoints: result.leaderboardPoints,
     leaderboardRank: result.leaderboardRank,
+    isInternationalReward: result.isInternationalReward ?? false,
   };
 }
 
@@ -584,7 +590,11 @@ export function HeroSection({
   const audienceName = africanAudienceNames[selectedCountry] ?? "Africans";
   const selectedSignupRewardLabel =
     selectedRewardPolicy?.countryCode === selectedCountry
-    ? `${new Intl.NumberFormat("en-US").format(selectedRewardPolicy.signupReward)} ${selectedRewardPolicy.currencyCode}`
+    ? formatRewardAmount(
+        selectedRewardPolicy.signupReward,
+        selectedRewardPolicy.currencyCode,
+        selectedRewardPolicy.isInternational,
+      )
     : null;
   const activeWaitlistMemberId = waitlistEntry?.memberId;
   const activeWaitlistReferralCode = waitlistEntry?.referralCode;
@@ -1207,15 +1217,26 @@ function WaitlistSuccessCard({
   const closeTerms = React.useCallback(() => {
     setTermsOpen(false);
   }, []);
-  const numberFormatter = new Intl.NumberFormat("en-US");
   const launchReward = entry.rewardCurrency
-    ? `${numberFormatter.format(entry.signupReward)} ${entry.rewardCurrency}`
+    ? formatRewardAmount(
+        entry.signupReward,
+        entry.rewardCurrency,
+        entry.isInternationalReward,
+      )
     : "Cash reward";
   const referralReward = entry.rewardCurrency
-    ? `${numberFormatter.format(entry.referralReward)} ${entry.rewardCurrency}`
+    ? formatRewardAmount(
+        entry.referralReward,
+        entry.rewardCurrency,
+        entry.isInternationalReward,
+      )
     : "Referral reward";
   const currentReward = entry.rewardCurrency
-    ? `${numberFormatter.format(entry.currentReward)} ${entry.rewardCurrency}`
+    ? formatRewardAmount(
+        entry.currentReward,
+        entry.rewardCurrency,
+        entry.isInternationalReward,
+      )
     : "Cash reward";
   const referralIncentive = entry.rewardCurrency
     ? `Want to earn more rewards? Move up and get +${referralReward} per friend.`
@@ -1489,6 +1510,14 @@ function WaitlistSuccessCard({
       </div>
       {termsOpen ? (
         <WaitlistRewardTermsModal
+          internationalRewards={
+            entry.isInternationalReward
+              ? {
+                  signupReward: launchReward,
+                  referralReward,
+                }
+              : null
+          }
           onClose={closeTerms}
           returnFocusRef={termsTriggerRef}
         />
@@ -1498,11 +1527,16 @@ function WaitlistSuccessCard({
 }
 
 type WaitlistRewardTermsModalProps = {
+  internationalRewards: {
+    signupReward: string;
+    referralReward: string;
+  } | null;
   onClose: () => void;
   returnFocusRef: React.RefObject<HTMLButtonElement | null>;
 };
 
 function WaitlistRewardTermsModal({
+  internationalRewards,
   onClose,
   returnFocusRef,
 }: WaitlistRewardTermsModalProps) {
@@ -1638,6 +1672,57 @@ function WaitlistRewardTermsModal({
               numbers, or manipulative referral circles.
             </li>
           </ul>
+          {internationalRewards ? (
+            <section
+              aria-labelledby={`${titleId}-international`}
+              className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-700"
+            >
+              <h3
+                className="text-base font-semibold text-zinc-950 dark:text-zinc-50"
+                id={`${titleId}-international`}
+              >
+                International Reward Terms
+              </h3>
+              <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-400">
+                For members outside the African country reward program
+              </p>
+              <ul className="mt-4 list-disc space-y-3 pl-5">
+                <li>
+                  <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                    Estimated International Bonuses:
+                  </strong>{" "}
+                  Eligible international members receive an estimated{" "}
+                  {internationalRewards.signupReward} signup bonus and an estimated{" "}
+                  {internationalRewards.referralReward} for each successful, unique
+                  referral.
+                </li>
+                <li>
+                  <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                    Deposit and Transfer Required:
+                  </strong>{" "}
+                  Signup alone does not make either bonus redeemable. After launch, the
+                  member must complete identity verification, fund the account with at
+                  least the local-currency equivalent of $2.00 USD, and complete one
+                  successful in-app transfer.
+                </li>
+                <li>
+                  <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                    Referral Qualification:
+                  </strong>{" "}
+                  A referral bonus remains estimated until the invited person registers
+                  through the member&rsquo;s unique link, uses a distinct eligible phone
+                  number, and completes the required launch verification steps.
+                </li>
+                <li>
+                  <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                    Availability:
+                  </strong>{" "}
+                  International rewards are subject to product availability, local law,
+                  supported countries, and the anti-fraud and expiration rules above.
+                </li>
+              </ul>
+            </section>
+          ) : null}
         </div>
       </div>
     </div>,
