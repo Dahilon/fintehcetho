@@ -11,6 +11,8 @@ import {
   verifyTurnstileToken,
 } from "@/lib/waitlist/security";
 import { validateCanonicalMobilePhone } from "@/lib/waitlist/phone-validation";
+import { getActiveRewardPolicy } from "@/lib/rewards";
+import type { RewardPolicy } from "@/lib/reward-policy";
 
 export const runtime = "nodejs";
 
@@ -45,18 +47,32 @@ type ClaimUsernameBody = {
   username?: string;
 };
 
-function waitlistStatusResponse(entry: Record<string, unknown>) {
+function waitlistStatusResponse(
+  entry: Record<string, unknown>,
+  rewardPolicy: RewardPolicy | null,
+) {
+  const qualifiedReferrals = Number(entry.qualified_referrals);
+  const signupReward = rewardPolicy
+    ? rewardPolicy.signupReward
+    : Number(entry.signup_reward);
+  const referralReward = rewardPolicy
+    ? rewardPolicy.referralReward
+    : Number(entry.referral_reward);
+  const currentReward = rewardPolicy
+    ? signupReward + referralReward * qualifiedReferrals
+    : Number(entry.current_reward);
+
   return {
     memberId: entry.member_id,
     phoneNumber: entry.phone_e164,
     countryCode: entry.country_code,
     peopleAhead: Number(entry.people_ahead),
     referralCode: entry.referral_code,
-    currencyCode: entry.currency_code,
-    signupReward: Number(entry.signup_reward),
-    referralReward: Number(entry.referral_reward),
-    currentReward: Number(entry.current_reward),
-    qualifiedReferrals: Number(entry.qualified_referrals),
+    currencyCode: rewardPolicy?.currencyCode ?? entry.currency_code,
+    signupReward,
+    referralReward,
+    currentReward,
+    qualifiedReferrals,
     shareCount: Number(entry.share_count),
     currentTierKey: entry.current_tier_key,
     currentTierName: entry.current_tier_name,
@@ -66,6 +82,8 @@ function waitlistStatusResponse(entry: Record<string, unknown>) {
     priorityPoints: Number(entry.priority_points),
     leaderboardPoints: Number(entry.leaderboard_points),
     leaderboardRank: Number(entry.leaderboard_rank),
+    rewardPolicyVersion: rewardPolicy?.version ?? null,
+    rewardPolicyUpdatedAt: rewardPolicy?.updatedAt ?? null,
   };
 }
 
@@ -306,10 +324,13 @@ export async function POST(request: Request) {
     if (statusError || !statusEntry) {
       throw new Error(`Waitlist status failed: ${statusError?.code ?? "empty"}`);
     }
+    const rewardPolicy = await getActiveRewardPolicy(
+      String(statusEntry.country_code),
+    );
 
     return Response.json(
       {
-        ...waitlistStatusResponse(statusEntry),
+        ...waitlistStatusResponse(statusEntry, rewardPolicy),
         isNew: entry.is_new,
       },
       {
@@ -347,8 +368,9 @@ export async function GET(request: Request) {
     if (error || !entry) {
       return Response.json({ error: "Waitlist entry not found." }, { status: 404 });
     }
+    const rewardPolicy = await getActiveRewardPolicy(String(entry.country_code));
 
-    return Response.json(waitlistStatusResponse(entry), {
+    return Response.json(waitlistStatusResponse(entry, rewardPolicy), {
       headers: { "Cache-Control": "no-store" },
     });
   } catch {
