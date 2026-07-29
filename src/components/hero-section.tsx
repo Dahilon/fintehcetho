@@ -932,7 +932,7 @@ export function HeroSection({
   return (
     <>
       <HeroHeader />
-      <main className="relative isolate overflow-hidden bg-background">
+      <main className="relative isolate w-full max-w-full overflow-x-hidden bg-background">
         <video
           aria-hidden="true"
           autoPlay
@@ -959,10 +959,10 @@ export function HeroSection({
           <div className="absolute left-0 top-0 h-[80rem] w-56 -rotate-45 rounded-full bg-[radial-gradient(50%_50%_at_50%_50%,hsla(0,0%,85%,.06)_0,hsla(0,0%,45%,.02)_80%,transparent_100%)] [translate:5%_-50%]" />
           <div className="absolute left-0 top-0 h-[80rem] w-56 -translate-y-[350px] -rotate-45 bg-[radial-gradient(50%_50%_at_50%_50%,hsla(0,0%,85%,.04)_0,hsla(0,0%,45%,.02)_80%,transparent_100%)]" />
         </div>
-        <section>
+        <section className="w-full max-w-full overflow-x-hidden">
           <div className="relative pt-24 md:pt-36">
-            <div className="mx-auto max-w-7xl px-6">
-              <div className="text-center sm:mx-auto lg:mr-auto lg:mt-0">
+            <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
+              <div className="mx-auto w-full min-w-0 text-center lg:mt-0">
                 <AnimatedGroup variants={transitionVariants}>
                   <Link
                     href="#waitlist"
@@ -1028,7 +1028,7 @@ export function HeroSection({
                   <form
                     id="waitlist"
                     onSubmit={handleWaitlistSubmit}
-                    className="relative flex w-full max-w-2xl flex-col gap-3 rounded-2xl border border-border/70 bg-foreground/5 p-2.5 shadow-lg shadow-foreground/5"
+                    className="relative mx-auto flex w-full min-w-0 max-w-2xl flex-col gap-3 rounded-2xl border border-border/70 bg-foreground/5 p-2.5 shadow-lg shadow-foreground/5"
                   >
                     <div
                       aria-hidden="true"
@@ -1045,7 +1045,7 @@ export function HeroSection({
                         value={userMiddleNameConfirm}
                       />
                     </div>
-                    <div className="grid gap-2 sm:grid-cols-[minmax(9.5rem,0.8fr)_minmax(0,1fr)_auto]">
+                    <div className="grid w-full min-w-0 gap-2 sm:grid-cols-[minmax(9.5rem,0.8fr)_minmax(0,1fr)_auto]">
                       <label className="sr-only" htmlFor="waitlist-country">
                         Country
                       </label>
@@ -1067,7 +1067,7 @@ export function HeroSection({
                           setCopiedReferralLink(false);
                           setFormMessage("");
                         }}
-                        className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/30"
+                        className="min-h-11 w-full min-w-0 max-w-full rounded-xl border border-border bg-background px-3 text-base text-foreground outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/30 sm:text-sm"
                       >
                         {countryOptions.map((country) => (
                           <option key={country.iso} value={country.iso}>
@@ -1075,8 +1075,8 @@ export function HeroSection({
                           </option>
                         ))}
                       </select>
-                      <div className="flex min-h-11 overflow-hidden rounded-xl border border-border bg-background transition focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
-                        <span className="flex items-center border-r border-border px-3 font-mono text-sm text-muted-foreground">
+                      <div className="flex min-h-11 w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-border bg-background transition focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
+                        <span className="flex shrink-0 items-center border-r border-border px-3 font-mono text-sm text-muted-foreground">
                           # {selectedCountryOption.dialCode}
                         </span>
                         <label className="sr-only" htmlFor="waitlist-number">
@@ -1125,7 +1125,7 @@ export function HeroSection({
                             setFormMessage("");
                           }}
                           placeholder="phone number"
-                          className="min-w-0 flex-1 bg-transparent px-4 font-mono text-sm text-foreground outline-none placeholder:text-muted-foreground/70"
+                          className="w-0 min-w-0 flex-1 bg-transparent px-3 font-mono text-base text-foreground outline-none placeholder:text-muted-foreground/70 sm:px-4 sm:text-sm"
                         />
                       </div>
                       <Button
