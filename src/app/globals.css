@@ -40,6 +40,14 @@ body {
   color: var(--foreground);
 }
 
+html,
+body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
+
 @keyframes audience-word-in {
   from {
     opacity: 0;
