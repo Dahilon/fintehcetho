@@ -7,6 +7,7 @@ type RewardPolicyRow = {
   country_name: string;
   currency_code: string;
   currency_locale: string;
+  currency_symbol: string | null;
   signup_amount: number | string;
   referral_amount: number | string;
   version: number;
@@ -22,7 +23,7 @@ export async function getActiveRewardPolicy(
   const { data, error } = await supabase
     .from("reward_policies")
     .select(
-      "country_code, country_name, currency_code, currency_locale, signup_amount, referral_amount, version, updated_at, active",
+      "country_code, country_name, currency_code, currency_locale, currency_symbol, signup_amount, referral_amount, version, updated_at, active",
     )
     .in("country_code", [requestedCountryCode, "ZZ"])
     .returns<RewardPolicyRow[]>();
@@ -47,6 +48,7 @@ export async function getActiveRewardPolicy(
     countryName: policy.country_name,
     currencyCode: policy.currency_code,
     currencyLocale: policy.currency_locale,
+    currencySymbol: policy.currency_symbol,
     signupReward: Number(policy.signup_amount),
     referralReward: Number(policy.referral_amount),
     version: policy.version,

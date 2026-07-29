@@ -90,6 +90,7 @@ type WaitlistEntry = {
   preferredUsername: string | null;
   rewardCurrency: string | null;
   rewardLocale: string;
+  rewardSymbol: string | null;
   signupReward: number;
   referralReward: number;
   currentReward: number;
@@ -117,6 +118,7 @@ type WaitlistApiResponse = {
   preferredUsername?: string | null;
   currencyCode?: string | null;
   currencyLocale?: string;
+  currencySymbol?: string | null;
   signupReward?: number;
   referralReward?: number;
   currentReward?: number;
@@ -175,6 +177,7 @@ function parseWaitlistEntry(result: WaitlistApiResponse): WaitlistEntry | null {
     preferredUsername: result.preferredUsername ?? null,
     rewardCurrency: result.currencyCode ?? null,
     rewardLocale: result.currencyLocale ?? "en-US",
+    rewardSymbol: result.currencySymbol ?? null,
     signupReward: result.signupReward,
     referralReward: result.referralReward,
     currentReward: result.currentReward,
@@ -599,6 +602,7 @@ export function HeroSection({
         selectedRewardPolicy.signupReward,
         selectedRewardPolicy.currencyCode,
         selectedRewardPolicy.currencyLocale,
+        selectedRewardPolicy.currencySymbol,
       )
     : null;
   const activeWaitlistMemberId = waitlistEntry?.memberId;
@@ -1288,6 +1292,7 @@ function WaitlistSuccessCard({
         entry.signupReward,
         entry.rewardCurrency,
         entry.rewardLocale,
+        entry.rewardSymbol,
       )
     : "Cash reward";
   const referralReward = entry.rewardCurrency
@@ -1295,6 +1300,7 @@ function WaitlistSuccessCard({
         entry.referralReward,
         entry.rewardCurrency,
         entry.rewardLocale,
+        entry.rewardSymbol,
       )
     : "Referral reward";
   const currentReward = entry.rewardCurrency
@@ -1302,6 +1308,7 @@ function WaitlistSuccessCard({
         entry.currentReward,
         entry.rewardCurrency,
         entry.rewardLocale,
+        entry.rewardSymbol,
       )
     : "Cash reward";
   const referralIncentive = entry.rewardCurrency

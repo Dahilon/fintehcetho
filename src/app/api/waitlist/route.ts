@@ -135,9 +135,7 @@ function waitlistStatusResponse(
   const referralReward = rewardPolicy
     ? rewardPolicy.referralReward
     : Number(entry.referral_reward);
-  const currentReward = rewardPolicy
-    ? signupReward + referralReward * qualifiedReferrals
-    : Number(entry.current_reward);
+  const currentReward = Number(entry.current_reward);
 
   return {
     memberId: entry.member_id,
@@ -148,6 +146,7 @@ function waitlistStatusResponse(
     preferredUsername: entry.preferred_username,
     currencyCode: rewardPolicy?.currencyCode ?? entry.currency_code,
     currencyLocale: rewardPolicy?.currencyLocale ?? "en-US",
+    currencySymbol: rewardPolicy?.currencySymbol ?? null,
     signupReward,
     referralReward,
     currentReward,
@@ -273,11 +272,16 @@ export async function POST(request: Request) {
       hasHoneypotValue(body.companyWebsite) ||
       hasHoneypotValue(body.userMiddleNameConfirm)
     ) {
-      await supabase.rpc("record_waitlist_security_event", {
-        p_event_name: "honeypot_triggered",
-        p_reason: "hidden_field_completed",
-        ...getSecurityEventBase(submittedPhoneHash),
-      });
+      const honeypotRateLimit = await checkRateLimit(submittedPhoneHash);
+
+      if (honeypotRateLimit?.allowed) {
+        await supabase.rpc("record_waitlist_security_event", {
+          p_event_name: "honeypot_triggered",
+          p_reason: "hidden_field_completed",
+          ...getSecurityEventBase(submittedPhoneHash),
+        });
+      }
+
       return Response.json({ accepted: true }, { status: 202 });
     }
 
@@ -419,6 +423,13 @@ export async function POST(request: Request) {
     });
 
     if (error) {
+      if (error.message?.includes("WAITLIST_ENTRY_UNAVAILABLE")) {
+        return Response.json(
+          { error: "This waitlist entry is unavailable." },
+          { status: 403 },
+        );
+      }
+
       console.error("Waitlist signup failed", error.code);
       return Response.json(
         { error: "We could not save your waitlist spot. Please try again." },

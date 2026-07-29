@@ -30,16 +30,19 @@ export function getWaitlistShareMessage(
     policy.signupReward,
     policy.currencyCode,
     policy.currencyLocale,
+    policy.currencySymbol,
   );
   const friendSignupReward = formatRewardAmount(
     policy.signupReward,
     policy.currencyCode,
     policy.currencyLocale,
+    policy.currencySymbol,
   );
   const inviterReferralReward = formatRewardAmount(
     policy.referralReward,
     policy.currencyCode,
     policy.currencyLocale,
+    policy.currencySymbol,
   );
 
   switch (channel) {
