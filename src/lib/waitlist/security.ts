@@ -21,13 +21,29 @@ export function hashPrivateValue(value: string) {
 }
 
 export function getRequestIp(request: Request) {
-  return (
-    request.headers.get("cf-connecting-ip") ??
-    request.headers.get("x-nf-client-connection-ip") ??
-    request.headers.get("x-real-ip") ??
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    null
-  );
+  const headerNames = process.env.VERCEL
+    ? ["x-vercel-forwarded-for", "x-forwarded-for", "x-real-ip"]
+    : [
+        "x-forwarded-for",
+        "x-real-ip",
+        "cf-connecting-ip",
+        "x-nf-client-connection-ip",
+      ];
+
+  for (const headerName of headerNames) {
+    const candidate = request.headers
+      .get(headerName)
+      ?.split(",")[0]
+      ?.trim()
+      .replace(/^\[|\]$/g, "")
+      .split("%")[0];
+
+    if (candidate && isIP(candidate)) {
+      return candidate;
+    }
+  }
+
+  return null;
 }
 
 export function getIpNetworkIdentity(ipAddress: string | null) {

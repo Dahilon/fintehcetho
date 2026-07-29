@@ -1,3 +1,4 @@
+import { readBoundedJson } from "@/lib/http/read-json";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { getActiveRewardPolicy } from "@/lib/rewards";
 import { getRequestIp, hashPrivateValue } from "@/lib/waitlist/security";
@@ -26,8 +27,36 @@ const supportedChannels = new Set([
   "other",
 ]);
 
+function cleanUuid(value: unknown) {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      value,
+    )
+    ? value
+    : null;
+}
+
+function cleanReferralCode(value: unknown) {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const referralCode = value.trim().toUpperCase();
+  return /^FT-[A-Z0-9]{6,12}$/.test(referralCode) ? referralCode : null;
+}
+
+function cleanChannel(value: unknown) {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const channel = value.toLowerCase();
+  return supportedChannels.has(channel) ? channel : null;
+}
+
 function getSessionId(request: Request, fallback?: string | null) {
-  return (fallback ?? request.headers.get("x-waitlist-session"))?.slice(0, 100) ?? null;
+  const sessionId = fallback ?? request.headers.get("x-waitlist-session");
+  return typeof sessionId === "string" ? sessionId.slice(0, 100) : null;
 }
 
 function getTrackedReferralUrl(request: Request, referralCode: string, channel: string, shareToken: string) {
@@ -60,11 +89,13 @@ async function checkShareRateLimit(request: Request, memberId: string) {
 export async function GET(request: Request) {
   try {
     const requestUrl = new URL(request.url);
-    const memberId = requestUrl.searchParams.get("memberId");
-    const referralCode = requestUrl.searchParams.get("referralCode");
-    const channel = requestUrl.searchParams.get("channel")?.toLowerCase();
+    const memberId = cleanUuid(requestUrl.searchParams.get("memberId"));
+    const referralCode = cleanReferralCode(
+      requestUrl.searchParams.get("referralCode"),
+    );
+    const channel = cleanChannel(requestUrl.searchParams.get("channel"));
 
-    if (!memberId || !referralCode || !channel || channel === "copy" || !supportedChannels.has(channel)) {
+    if (!memberId || !referralCode || !channel || channel === "copy") {
       return Response.json({ error: "Invalid share link." }, { status: 400 });
     }
 
@@ -145,20 +176,34 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as ShareBody;
+    const parsedBody = await readBoundedJson(request, 2_048);
 
-    if (!body.memberId || !body.referralCode || !body.channel) {
+    if (!parsedBody.ok) {
+      return Response.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status },
+      );
+    }
+
+    if (
+      typeof parsedBody.value !== "object" ||
+      parsedBody.value === null ||
+      Array.isArray(parsedBody.value)
+    ) {
+      return Response.json({ error: "Missing share details." }, { status: 400 });
+    }
+
+    const body = parsedBody.value as ShareBody;
+    const memberId = cleanUuid(body.memberId);
+    const referralCode = cleanReferralCode(body.referralCode);
+    const channel = cleanChannel(body.channel);
+
+    if (!memberId || !referralCode || !channel) {
       return Response.json({ error: "Missing share details." }, { status: 400 });
     }
 
     const supabase = getSupabaseAdmin();
-    const channel = body.channel.toLowerCase();
-
-    if (!supportedChannels.has(channel)) {
-      return Response.json({ error: "Unsupported share channel." }, { status: 400 });
-    }
-
-    const rateLimit = await checkShareRateLimit(request, body.memberId);
+    const rateLimit = await checkShareRateLimit(request, memberId);
 
     if (!rateLimit.allowed) {
       return Response.json(
@@ -168,8 +213,8 @@ export async function POST(request: Request) {
     }
 
     const { data: shareToken, error } = await supabase.rpc("record_waitlist_share_v2", {
-      p_member_id: body.memberId,
-      p_referral_code: body.referralCode,
+      p_member_id: memberId,
+      p_referral_code: referralCode,
       p_channel: channel,
       p_session_id: getSessionId(request, body.sessionId),
       p_metadata: {},
@@ -181,14 +226,14 @@ export async function POST(request: Request) {
 
     await supabase.rpc("record_waitlist_security_event", {
       p_event_name: "share_destination_opened",
-      p_member_id: body.memberId,
+      p_member_id: memberId,
       p_ip_hash: rateLimit.ipHash,
       p_properties: { channel },
     });
 
     const referralUrl = getTrackedReferralUrl(
       request,
-      body.referralCode,
+      referralCode,
       channel,
       shareToken,
     );
