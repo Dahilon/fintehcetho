@@ -23,13 +23,13 @@ import {
   FaWhatsapp,
   FaXTwitter,
 } from "react-icons/fa6";
-import type { CountryCode } from "libphonenumber-js";
+import { AsYouType, type CountryCode } from "libphonenumber-js/max";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { AnimatedGroup } from "@/components/ui/animated-group";
 import type { AnimatedGroupVariants } from "@/components/ui/animated-group";
 import { LanguageSelector } from "@/components/language-selector";
-import { getAfricanFounderReward } from "@/lib/african-founder-rewards";
+import type { RewardPolicy } from "@/lib/reward-policy";
 import { cn } from "@/lib/utils";
 import {
   normalizeNationalPhoneDigits,
@@ -125,6 +125,11 @@ type PublicWaitlistStats = {
   count: number;
   foundingGoal: number;
   isActual: boolean;
+};
+
+type RewardPolicyApiResponse = {
+  error?: string;
+  rewardPolicy?: RewardPolicy | null;
 };
 
 const waitlistIdentityStorageKey = "finte-waitlist-identity";
@@ -230,6 +235,37 @@ async function fetchPublicWaitlistStats() {
   }
 
   return (await response.json()) as PublicWaitlistStats;
+}
+
+async function fetchRewardPolicy(
+  countryCode: CountryCode,
+  signal?: AbortSignal,
+) {
+  const searchParams = new URLSearchParams({ country: countryCode });
+  const response = await fetch(`/api/rewards?${searchParams.toString()}`, {
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) {
+    return null;
+  }
+
+  const result = (await response.json()) as RewardPolicyApiResponse;
+  return result.rewardPolicy ?? null;
+}
+
+function getNationalDigits(phoneInput: AsYouType) {
+  const parsedNumber = phoneInput.getNumber();
+
+  if (parsedNumber) {
+    return parsedNumber.nationalNumber;
+  }
+
+  const callingCode = phoneInput.getCallingCode();
+  return callingCode
+    ? phoneInput.getChars().replace(`+${callingCode}`, "")
+    : "";
 }
 
 type ConfettiPiece = {
@@ -539,14 +575,16 @@ export function HeroSection({
       foundingGoal: 2500,
       isActual: false,
     });
+  const [selectedRewardPolicy, setSelectedRewardPolicy] =
+    useState<RewardPolicy | null>(null);
   const formStartedAt = React.useRef(0);
   const hasManuallySelectedCountry = React.useRef(false);
   const selectedCountryOption =
     countryOptions.find((option) => option.iso === selectedCountry) ?? countryOptions[0];
   const audienceName = africanAudienceNames[selectedCountry] ?? "Africans";
-  const selectedFounderReward = getAfricanFounderReward(selectedCountry);
-  const selectedFounderRewardLabel = selectedFounderReward
-    ? `${new Intl.NumberFormat("en-US").format(selectedFounderReward.signup)} ${selectedFounderReward.currency}`
+  const selectedSignupRewardLabel =
+    selectedRewardPolicy?.countryCode === selectedCountry
+    ? `${new Intl.NumberFormat("en-US").format(selectedRewardPolicy.signupReward)} ${selectedRewardPolicy.currencyCode}`
     : null;
   const activeWaitlistMemberId = waitlistEntry?.memberId;
   const activeWaitlistReferralCode = waitlistEntry?.referralCode;
@@ -576,6 +614,45 @@ export function HeroSection({
       window.cancelAnimationFrame(frame);
     };
   }, [countryOptions]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+
+    const refreshRewardPolicy = async () => {
+      try {
+        const rewardPolicy = await fetchRewardPolicy(
+          selectedCountry,
+          controller.signal,
+        );
+
+        if (!cancelled) {
+          setSelectedRewardPolicy(rewardPolicy);
+        }
+      } catch {
+        if (!cancelled) {
+          setSelectedRewardPolicy(null);
+        }
+      }
+    };
+
+    void refreshRewardPolicy();
+    const interval = window.setInterval(refreshRewardPolicy, 15_000);
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        void refreshRewardPolicy();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [selectedCountry]);
 
   useEffect(() => {
     let cancelled = false;
@@ -681,13 +758,33 @@ export function HeroSection({
   async function handleWaitlistSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const phoneValidation = validateNationalMobilePhone(number, selectedCountry);
+    let submittedCountry = selectedCountry;
+    let submittedNumber = number;
+
+    if (number.startsWith("+")) {
+      const internationalNumber = new AsYouType();
+      internationalNumber.input(number);
+      const detectedCountry = internationalNumber.getCountry();
+
+      if (detectedCountry) {
+        submittedCountry = detectedCountry;
+        submittedNumber = getNationalDigits(internationalNumber);
+      }
+    }
+
+    const submittedCountryOption =
+      countryOptions.find((option) => option.iso === submittedCountry) ??
+      selectedCountryOption;
+    const phoneValidation = validateNationalMobilePhone(
+      submittedNumber,
+      submittedCountry,
+    );
 
     if (!phoneValidation.valid) {
       setFormMessage(
         phoneValidation.reason === "non_mobile_number"
-          ? `Enter a valid ${selectedCountryOption.label} mobile number.`
-          : `Enter a valid ${selectedCountryOption.label} number using digits only.`,
+          ? `Enter a valid ${submittedCountryOption.label} mobile number.`
+          : `Enter a valid ${submittedCountryOption.label} number using digits only.`,
       );
       setWaitlistEntry(null);
       return;
@@ -706,7 +803,7 @@ export function HeroSection({
         },
         body: JSON.stringify({
           phoneNumber: phoneValidation.phoneNumber.number,
-          countryCode: selectedCountry,
+          countryCode: submittedCountry,
           referralCode: searchParams.get("ref"),
           languageCode: window.navigator.language,
           timezoneName: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -841,8 +938,11 @@ export function HeroSection({
           autoPlay
           muted
           playsInline
+          controls={false}
+          disablePictureInPicture
+          disableRemotePlayback
           preload="metadata"
-          className="fixed inset-0 -z-20 size-full object-cover"
+          className="pointer-events-none fixed inset-0 -z-20 size-full object-cover"
         >
           <source src="/africa-globe.mp4" type="video/mp4" />
         </video>
@@ -882,9 +982,7 @@ export function HeroSection({
                       ))}
                     </span>
                     <span className="text-sm font-medium text-foreground">
-                      {publicWaitlistStats.isActual
-                        ? `Join ${publicWaitlistStats.count.toLocaleString("en-US")}+ on the waitlist`
-                        : `${publicWaitlistStats.count.toLocaleString("en-US")}+ founding spots`}
+                      {publicWaitlistStats.count.toLocaleString("en-US")}+ people on the waitlist
                     </span>
                   </Link>
 
@@ -897,14 +995,14 @@ export function HeroSection({
                   <p className="mx-auto mt-8 max-w-2xl text-balance text-lg text-muted-foreground">
                     Your global cross-border wallet to receive and send money anywhere and
                     protect your cash from dropping in value.{" "}
-                    {selectedFounderRewardLabel ? (
+                    {selectedSignupRewardLabel ? (
                       <>
                         Sign up with your number right now to instantly lock in your{" "}
                         <strong
-                          key={selectedFounderRewardLabel}
+                          key={selectedSignupRewardLabel}
                           className="inline-block font-semibold text-foreground animate-audience-word-in"
                         >
-                          {selectedFounderRewardLabel} registration reward.
+                          {selectedSignupRewardLabel} registration reward.
                         </strong>
                       </>
                     ) : (
@@ -961,7 +1059,9 @@ export function HeroSection({
                           hasManuallySelectedCountry.current = true;
                           setSelectedCountry(countryCode);
                           setNumber((currentNumber) =>
-                            normalizeNationalPhoneDigits(currentNumber).slice(0, 15),
+                            normalizeNationalPhoneDigits(currentNumber)
+                              .replace(/\D/g, "")
+                              .slice(0, 15),
                           );
                           setWaitlistEntry(null);
                           setCopiedReferralLink(false);
@@ -989,17 +1089,37 @@ export function HeroSection({
                           inputMode="tel"
                           autoComplete="tel-national"
                           aria-describedby="waitlist-number-hint"
-                          maxLength={15}
+                          maxLength={16}
                           value={number}
                           onChange={(event) => {
                             const nextValue = event.target.value;
 
-                            if (!/^[0-9]*$/.test(nextValue)) {
+                            if (!/^(?:[0-9]*|\+[0-9]*)$/.test(nextValue)) {
                               setFormMessage("Use digits only for your phone number.");
                               return;
                             }
 
-                            setNumber(nextValue);
+                            if (nextValue.startsWith("+")) {
+                              const internationalNumber = new AsYouType();
+                              internationalNumber.input(nextValue);
+                              const detectedCountry =
+                                internationalNumber.getCountry();
+
+                              if (
+                                detectedCountry &&
+                                countryOptions.some(
+                                  (option) => option.iso === detectedCountry,
+                                )
+                              ) {
+                                hasManuallySelectedCountry.current = true;
+                                setSelectedCountry(detectedCountry);
+                                setNumber(getNationalDigits(internationalNumber));
+                              } else {
+                                setNumber(nextValue);
+                              }
+                            } else {
+                              setNumber(nextValue);
+                            }
                             setWaitlistEntry(null);
                             setCopiedReferralLink(false);
                             setFormMessage("");
@@ -1036,6 +1156,7 @@ export function HeroSection({
                     <WaitlistSuccessCard
                       copiedReferralLink={copiedReferralLink}
                       entry={waitlistEntry}
+                      publicPeopleAhead={publicWaitlistStats.count}
                       preferredName={username}
                       savedPreferredName={savedUsername}
                       onPreferredNameChange={handlePreferredUsernameChange}
@@ -1063,6 +1184,7 @@ export function HeroSection({
 type WaitlistSuccessCardProps = {
   entry: WaitlistEntry;
   copiedReferralLink: boolean;
+  publicPeopleAhead: number;
   preferredName: string;
   savedPreferredName: string;
   onPreferredNameChange: (value: string) => void;
@@ -1073,6 +1195,7 @@ type WaitlistSuccessCardProps = {
 function WaitlistSuccessCard({
   copiedReferralLink,
   entry,
+  publicPeopleAhead,
   preferredName,
   savedPreferredName,
   onPreferredNameChange,
@@ -1178,7 +1301,7 @@ function WaitlistSuccessCard({
         </h2>
         <p className="mt-3 text-lg text-zinc-600 sm:text-xl">
           <span className="font-semibold text-amber-700">
-            {entry.peopleAhead.toLocaleString("en-US")}
+            {publicPeopleAhead.toLocaleString("en-US")}
           </span>{" "}
           people ahead of you
         </p>
@@ -1188,44 +1311,6 @@ function WaitlistSuccessCard({
             Share now
           </a>
         </p>
-        <div className="mt-4 rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-sm">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                {entry.currentTierName} tier
-              </p>
-              <p className="mt-1 text-sm font-semibold text-zinc-900">
-                {entry.nextTierName
-                  ? `${entry.referralsToNextTier} successful ${entry.referralsToNextTier === 1 ? "friend" : "friends"} to ${entry.nextTierName}`
-                  : "Top tier unlocked"}
-              </p>
-            </div>
-            <div className="shrink-0 text-right">
-              <p className="text-lg font-bold text-amber-700">
-                {entry.leaderboardPoints.toLocaleString("en-US")} points
-              </p>
-              <p className="text-xs font-semibold text-zinc-500">
-                #{entry.leaderboardRank.toLocaleString("en-US")} on leaderboard
-              </p>
-            </div>
-          </div>
-          <div
-            aria-label={`${tierProgress}% progress to the next tier`}
-            className="mt-3 h-2 overflow-hidden rounded-full bg-zinc-100"
-            role="progressbar"
-            aria-valuemax={100}
-            aria-valuemin={0}
-            aria-valuenow={tierProgress}
-          >
-            <div
-              className="h-full rounded-full bg-amber-600 transition-[width] duration-700"
-              style={{ width: `${tierProgress}%` }}
-            />
-          </div>
-          <p className="mt-2 text-xs text-zinc-500">
-            Earn 100 points for every successful unique invite.
-          </p>
-        </div>
         <div className="mt-4 overflow-hidden rounded-xl border border-zinc-200 bg-white text-left shadow-sm">
           <div className="flex items-center justify-between border-b border-zinc-100 bg-zinc-50 px-4 py-2">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">Claim your unique username</p>
@@ -1259,44 +1344,44 @@ function WaitlistSuccessCard({
         </div>
       </div>
 
-      <div className="space-y-4 p-5 sm:p-6">
-        <div className="grid gap-2 sm:grid-cols-3">
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-left">
-            <div className="flex h-full flex-col gap-2">
-              <span className="grid size-9 place-items-center rounded-full border border-zinc-200 bg-zinc-100 text-zinc-500">
-                <Gift className="size-5" strokeWidth={1.8} />
+      <div className="space-y-3 p-4 sm:p-5">
+        <div className="grid gap-1.5 sm:grid-cols-3 sm:gap-2">
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 text-left sm:p-3">
+            <div className="flex h-full items-center gap-3 sm:flex-col sm:items-start sm:gap-2">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full border border-zinc-200 bg-zinc-100 text-zinc-500">
+                <Gift className="size-4" strokeWidth={1.8} />
               </span>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">Estimated launch bonus</p>
-                <p className="mt-2 text-2xl font-semibold text-zinc-950">{launchReward}</p>
-                <p className="mt-1 text-sm text-zinc-600">when we launch</p>
+                <p className="text-[10px] font-semibold uppercase leading-tight tracking-[0.14em] text-zinc-500 sm:text-xs">Estimated launch bonus</p>
+                <p className="mt-1 text-xl font-semibold leading-tight text-zinc-950 sm:text-2xl">{launchReward}</p>
+                <p className="mt-0.5 text-xs text-zinc-600 sm:text-sm">when we launch</p>
               </div>
             </div>
           </div>
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-left">
-            <div className="flex h-full flex-col gap-2">
-              <span className="grid size-9 place-items-center rounded-full border border-zinc-200 bg-zinc-100 text-zinc-500">
-                <Users className="size-5" strokeWidth={1.8} />
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 text-left sm:p-3">
+            <div className="flex h-full items-center gap-3 sm:flex-col sm:items-start sm:gap-2">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full border border-zinc-200 bg-zinc-100 text-zinc-500">
+                <Users className="size-4" strokeWidth={1.8} />
               </span>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">Estimated referral bonus</p>
-                <p className="mt-2 text-2xl font-semibold text-zinc-950">
+                <p className="text-[10px] font-semibold uppercase leading-tight tracking-[0.14em] text-zinc-500 sm:text-xs">Estimated referral bonus</p>
+                <p className="mt-1 text-xl font-semibold leading-tight text-zinc-950 sm:text-2xl">
                   {entry.rewardCurrency ? "+" : null}
                   {referralReward}
                 </p>
-                <p className="mt-1 text-sm text-zinc-600">for each referral you add</p>
+                <p className="mt-0.5 text-xs text-zinc-600 sm:text-sm">for each referral you add</p>
               </div>
             </div>
           </div>
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-left">
-            <div className="flex h-full flex-col gap-2">
-              <span className="grid size-9 place-items-center rounded-full border border-zinc-200 bg-zinc-100 text-zinc-500">
-                <LinkIcon className="size-5" strokeWidth={1.8} />
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 text-left sm:p-3">
+            <div className="flex h-full items-center gap-3 sm:flex-col sm:items-start sm:gap-2">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full border border-zinc-200 bg-zinc-100 text-zinc-500">
+                <LinkIcon className="size-4" strokeWidth={1.8} />
               </span>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">Estimated waitlist bonus</p>
-                <p className="mt-2 text-2xl font-semibold text-zinc-950">{currentReward}</p>
-                <p className="mt-1 text-sm text-zinc-600">
+                <p className="text-[10px] font-semibold uppercase leading-tight tracking-[0.14em] text-zinc-500 sm:text-xs">Estimated waitlist bonus</p>
+                <p className="mt-1 text-xl font-semibold leading-tight text-zinc-950 sm:text-2xl">{currentReward}</p>
+                <p className="mt-0.5 text-xs text-zinc-600 sm:text-sm">
                   {entry.rewardCurrency ? "+" : null}
                   {referralReward} per invite
                 </p>
@@ -1344,6 +1429,45 @@ function WaitlistSuccessCard({
               {copiedReferralLink ? "Copied" : "Copy link"}
             </Button>
           </div>
+        </div>
+
+        <div className="rounded-xl border border-zinc-200 bg-white p-3 text-left shadow-sm sm:p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
+                {entry.currentTierName} tier
+              </p>
+              <p className="mt-1 text-sm font-semibold text-zinc-900">
+                {entry.nextTierName
+                  ? `${entry.referralsToNextTier} successful ${entry.referralsToNextTier === 1 ? "friend" : "friends"} to ${entry.nextTierName}`
+                  : "Top tier unlocked"}
+              </p>
+            </div>
+            <div className="shrink-0 text-right">
+              <p className="text-lg font-bold text-amber-700">
+                {entry.leaderboardPoints.toLocaleString("en-US")} points
+              </p>
+              <p className="text-xs font-semibold text-zinc-500">
+                #{entry.leaderboardRank.toLocaleString("en-US")} on leaderboard
+              </p>
+            </div>
+          </div>
+          <div
+            aria-label={`${tierProgress}% progress to the next tier`}
+            className="mt-3 h-2 overflow-hidden rounded-full bg-zinc-100"
+            role="progressbar"
+            aria-valuemax={100}
+            aria-valuemin={0}
+            aria-valuenow={tierProgress}
+          >
+            <div
+              className="h-full rounded-full bg-amber-600 transition-[width] duration-700"
+              style={{ width: `${tierProgress}%` }}
+            />
+          </div>
+          <p className="mt-2 text-xs text-zinc-500">
+            Earn 100 points for every successful unique invite.
+          </p>
         </div>
 
         <p className="text-balance text-xs text-zinc-500">
