@@ -87,7 +87,9 @@ type WaitlistEntry = {
   peopleAhead: number;
   referralCode: string;
   referralUrl: string;
+  preferredUsername: string | null;
   rewardCurrency: string | null;
+  rewardLocale: string;
   signupReward: number;
   referralReward: number;
   currentReward: number;
@@ -104,13 +106,17 @@ type WaitlistEntry = {
 };
 
 type WaitlistApiResponse = {
+  accepted?: boolean;
+  statusPending?: boolean;
   error?: string;
   memberId?: string;
   phoneNumber?: string;
   countryCode?: CountryCode;
   peopleAhead?: number;
   referralCode?: string;
+  preferredUsername?: string | null;
   currencyCode?: string | null;
+  currencyLocale?: string;
   signupReward?: number;
   referralReward?: number;
   currentReward?: number;
@@ -166,7 +172,9 @@ function parseWaitlistEntry(result: WaitlistApiResponse): WaitlistEntry | null {
     peopleAhead: result.peopleAhead,
     referralCode: result.referralCode,
     referralUrl: getReferralUrl(result.referralCode),
+    preferredUsername: result.preferredUsername ?? null,
     rewardCurrency: result.currencyCode ?? null,
+    rewardLocale: result.currencyLocale ?? "en-US",
     signupReward: result.signupReward,
     referralReward: result.referralReward,
     currentReward: result.currentReward,
@@ -210,7 +218,9 @@ function getStoredWaitlistIdentity() {
   return null;
 }
 
-function storeWaitlistIdentity(entry: WaitlistEntry) {
+function storeWaitlistIdentity(
+  entry: Pick<WaitlistEntry, "memberId" | "referralCode">,
+) {
   window.localStorage.setItem(
     waitlistIdentityStorageKey,
     JSON.stringify({
@@ -429,14 +439,17 @@ async function getLocationCountry(
   countryOptions: CountryOption[],
 ) {
   try {
-    const response = await fetch("https://ipapi.co/json/", { signal });
+    const response = await fetch("/api/location", {
+      cache: "no-store",
+      signal,
+    });
 
     if (!response.ok) {
       return null;
     }
 
-    const data = (await response.json()) as { country_code?: string };
-    const countryCode = data.country_code?.toUpperCase();
+    const data = (await response.json()) as { countryCode?: string | null };
+    const countryCode = data.countryCode?.toUpperCase();
     const country = countryOptions.find((option) => option.iso === countryCode);
 
     return country?.iso ?? null;
@@ -464,14 +477,6 @@ const transitionVariants = {
     },
   },
 } satisfies AnimatedGroupVariants;
-
-function getStoredWaitlistUsername() {
-  if (typeof window === "undefined") {
-    return "";
-  }
-
-  return window.localStorage.getItem("finte-waitlist-username") ?? "";
-}
 
 function getWaitlistSessionId() {
   if (typeof window === "undefined") {
@@ -565,8 +570,8 @@ export function HeroSection({
   countryOptions: CountryOption[];
 }) {
   const [selectedCountry, setSelectedCountry] = useState<CountryCode>("US");
-  const [username, setUsername] = useState(() => getStoredWaitlistUsername());
-  const [savedUsername, setSavedUsername] = useState(() => getStoredWaitlistUsername());
+  const [username, setUsername] = useState("");
+  const [savedUsername, setSavedUsername] = useState("");
   const [number, setNumber] = useState("");
   const [formMessage, setFormMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -593,7 +598,7 @@ export function HeroSection({
     ? formatRewardAmount(
         selectedRewardPolicy.signupReward,
         selectedRewardPolicy.currencyCode,
-        selectedRewardPolicy.isInternational,
+        selectedRewardPolicy.currencyLocale,
       )
     : null;
   const activeWaitlistMemberId = waitlistEntry?.memberId;
@@ -647,7 +652,6 @@ export function HeroSection({
     };
 
     void refreshRewardPolicy();
-    const interval = window.setInterval(refreshRewardPolicy, 15_000);
     const handleVisibilityChange = () => {
       if (!document.hidden) {
         void refreshRewardPolicy();
@@ -659,7 +663,6 @@ export function HeroSection({
     return () => {
       cancelled = true;
       controller.abort();
-      window.clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [selectedCountry]);
@@ -680,11 +683,17 @@ export function HeroSection({
     };
 
     void refreshPublicStats();
-    const interval = window.setInterval(refreshPublicStats, 60_000);
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        void refreshPublicStats();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       cancelled = true;
-      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
 
@@ -706,6 +715,8 @@ export function HeroSection({
         if (entry) {
           setWaitlistEntry(entry);
           setSelectedCountry(entry.countryCode);
+          setUsername(entry.preferredUsername ?? "");
+          setSavedUsername(entry.preferredUsername ?? "");
         } else if (notFound) {
           window.localStorage.removeItem(waitlistIdentityStorageKey);
         }
@@ -749,7 +760,6 @@ export function HeroSection({
       }
     };
 
-    const interval = window.setInterval(refreshStatus, 20_000);
     const handleVisibilityChange = () => {
       if (!document.hidden) {
         void refreshStatus();
@@ -760,7 +770,6 @@ export function HeroSection({
 
     return () => {
       cancelled = true;
-      window.clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [activeWaitlistMemberId, activeWaitlistReferralCode]);
@@ -796,7 +805,6 @@ export function HeroSection({
           ? `Enter a valid ${submittedCountryOption.label} mobile number.`
           : `Enter a valid ${submittedCountryOption.label} number using digits only.`,
       );
-      setWaitlistEntry(null);
       return;
     }
 
@@ -836,11 +844,40 @@ export function HeroSection({
         }),
       });
       const result = (await response.json()) as WaitlistApiResponse;
-      const entry = response.ok ? parseWaitlistEntry(result) : null;
+      let entry = response.ok ? parseWaitlistEntry(result) : null;
+
+      if (
+        !entry &&
+        result.accepted &&
+        result.memberId &&
+        result.referralCode
+      ) {
+        storeWaitlistIdentity({
+          memberId: result.memberId,
+          referralCode: result.referralCode,
+        });
+        const refreshedStatus = await fetchWaitlistEntry(
+          result.memberId,
+          result.referralCode,
+        );
+
+        entry = refreshedStatus.entry;
+
+        if (!entry) {
+          setFormMessage(
+            "You’re on the waitlist. Your spot is saved—refresh in a moment to view it.",
+          );
+          return;
+        }
+      }
 
       if (!entry) {
-        setWaitlistEntry(null);
-        setFormMessage(result.error ?? "We could not save your waitlist spot. Please try again.");
+        setFormMessage(
+          result.accepted
+            ? "Thanks — your request was received."
+            : result.error ??
+                "We could not save your waitlist spot. Please try again.",
+        );
         return;
       }
 
@@ -851,15 +888,16 @@ export function HeroSection({
           setPublicWaitlistStats(stats);
         }
       });
-      setUsername("");
+      setUsername(entry.preferredUsername ?? "");
+      setSavedUsername(entry.preferredUsername ?? "");
       setCopiedReferralLink(false);
     } catch {
-      setWaitlistEntry(null);
       setFormMessage("The waitlist is temporarily unavailable. Please try again.");
     } finally {
       setIsSubmitting(false);
       setTurnstileToken("");
       setTurnstileResetKey((currentKey) => currentKey + 1);
+      formStartedAt.current = Date.now();
     }
   }
 
@@ -872,28 +910,52 @@ export function HeroSection({
   }
 
   async function handleSavePreferredUsername(nextUsername: string) {
-    const trimmedUsername = nextUsername.trim();
+    const trimmedUsername = nextUsername.trim().toLowerCase();
 
-    if (!trimmedUsername || !waitlistEntry) {
-      return;
+    if (!waitlistEntry || !/^[a-z0-9_]{3,24}$/.test(trimmedUsername)) {
+      return {
+        ok: false as const,
+        error: "Use 3–24 letters, numbers, or underscores.",
+      };
     }
 
-    const response = await fetch("/api/waitlist", {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        memberId: waitlistEntry.memberId,
-        referralCode: waitlistEntry.referralCode,
-        username: trimmedUsername,
-      }),
-    });
+    try {
+      const response = await fetch("/api/waitlist", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          memberId: waitlistEntry.memberId,
+          referralCode: waitlistEntry.referralCode,
+          username: trimmedUsername,
+        }),
+      });
+      const result = (await response.json()) as {
+        error?: string;
+        username?: string;
+      };
 
-    if (response.ok) {
-      window.localStorage.setItem("finte-waitlist-username", trimmedUsername);
-      setUsername(trimmedUsername);
-      setSavedUsername(trimmedUsername);
+      if (!response.ok || !result.username) {
+        return {
+          ok: false as const,
+          error: result.error ?? "Could not claim that username.",
+        };
+      }
+
+      setUsername(result.username);
+      setSavedUsername(result.username);
+      setWaitlistEntry((currentEntry) =>
+        currentEntry
+          ? { ...currentEntry, preferredUsername: result.username ?? null }
+          : currentEntry,
+      );
+      return { ok: true as const };
+    } catch {
+      return {
+        ok: false as const,
+        error: "Could not claim that username. Try again.",
+      };
     }
   }
 
@@ -1073,7 +1135,6 @@ export function HeroSection({
                               .replace(/\D/g, "")
                               .slice(0, 15),
                           );
-                          setWaitlistEntry(null);
                           setCopiedReferralLink(false);
                           setFormMessage("");
                         }}
@@ -1104,6 +1165,8 @@ export function HeroSection({
                           onChange={(event) => {
                             const nextValue = event.target.value;
 
+                            hasManuallySelectedCountry.current = true;
+
                             if (!/^(?:[0-9]*|\+[0-9]*)$/.test(nextValue)) {
                               setFormMessage("Use digits only for your phone number.");
                               return;
@@ -1130,7 +1193,6 @@ export function HeroSection({
                             } else {
                               setNumber(nextValue);
                             }
-                            setWaitlistEntry(null);
                             setCopiedReferralLink(false);
                             setFormMessage("");
                           }}
@@ -1198,7 +1260,9 @@ type WaitlistSuccessCardProps = {
   preferredName: string;
   savedPreferredName: string;
   onPreferredNameChange: (value: string) => void;
-  onSavePreferredName: (value: string) => void;
+  onSavePreferredName: (
+    value: string,
+  ) => Promise<{ ok: true } | { ok: false; error: string }>;
   onCopyReferralLink: () => void;
 };
 
@@ -1213,6 +1277,8 @@ function WaitlistSuccessCard({
   onCopyReferralLink,
 }: WaitlistSuccessCardProps) {
   const [termsOpen, setTermsOpen] = useState(false);
+  const [isSavingUsername, setIsSavingUsername] = useState(false);
+  const [usernameMessage, setUsernameMessage] = useState("");
   const termsTriggerRef = React.useRef<HTMLButtonElement>(null);
   const closeTerms = React.useCallback(() => {
     setTermsOpen(false);
@@ -1221,21 +1287,21 @@ function WaitlistSuccessCard({
     ? formatRewardAmount(
         entry.signupReward,
         entry.rewardCurrency,
-        entry.isInternationalReward,
+        entry.rewardLocale,
       )
     : "Cash reward";
   const referralReward = entry.rewardCurrency
     ? formatRewardAmount(
         entry.referralReward,
         entry.rewardCurrency,
-        entry.isInternationalReward,
+        entry.rewardLocale,
       )
     : "Referral reward";
   const currentReward = entry.rewardCurrency
     ? formatRewardAmount(
         entry.currentReward,
         entry.rewardCurrency,
-        entry.isInternationalReward,
+        entry.rewardLocale,
       )
     : "Cash reward";
   const referralIncentive = entry.rewardCurrency
@@ -1345,8 +1411,13 @@ function WaitlistSuccessCard({
               name="preferred-name"
               onChange={(event) => {
                 onPreferredNameChange(event.target.value);
+                setUsernameMessage("");
               }}
+              autoCapitalize="none"
+              autoComplete="off"
+              maxLength={24}
               placeholder="your unique username"
+              spellCheck={false}
               type="text"
               value={preferredName}
             />
@@ -1354,14 +1425,38 @@ function WaitlistSuccessCard({
               type="button"
               size="sm"
               className="h-8 shrink-0 rounded-full px-3 text-[11px] font-semibold uppercase tracking-[0.12em]"
-              onClick={() => {
-                onSavePreferredName(preferredName);
+              onClick={async () => {
+                setIsSavingUsername(true);
+                setUsernameMessage("");
+
+                const result = await onSavePreferredName(preferredName);
+
+                setUsernameMessage(
+                  result.ok ? "Username claimed." : result.error,
+                );
+                setIsSavingUsername(false);
               }}
-              disabled={!preferredName.trim()}
+              disabled={
+                isSavingUsername ||
+                !/^[a-zA-Z0-9_]{3,24}$/.test(preferredName.trim())
+              }
             >
-              {savedPreferredName && savedPreferredName === preferredName.trim() ? "Saved" : "Claim"}
+              {isSavingUsername
+                ? "Saving"
+                : savedPreferredName &&
+                    savedPreferredName === preferredName.trim().toLowerCase()
+                  ? "Saved"
+                  : "Claim"}
             </Button>
           </div>
+          {usernameMessage ? (
+            <p
+              aria-live="polite"
+              className="border-t border-zinc-100 px-4 py-2 text-xs text-zinc-500"
+            >
+              {usernameMessage}
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -1497,7 +1592,7 @@ function WaitlistSuccessCard({
         </p>
         <div className="pt-1 text-center">
           <button
-            className="text-xs text-gray-400 underline transition-colors hover:text-gray-600 focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2 dark:text-gray-500 dark:hover:text-gray-400"
+            className="text-xs text-gray-400 underline transition-colors hover:text-gray-600 focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2"
             onClick={() => {
               setTermsOpen(true);
             }}
@@ -1602,20 +1697,20 @@ function WaitlistRewardTermsModal({
       <div
         aria-labelledby={titleId}
         aria-modal="true"
-        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-zinc-200 bg-white text-left shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
+        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-zinc-200 bg-white text-left shadow-2xl"
         ref={dialogRef}
         role="dialog"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-zinc-200 px-5 py-4 dark:border-zinc-700 sm:px-6">
+        <div className="flex items-start justify-between gap-4 border-b border-zinc-200 px-5 py-4 sm:px-6">
           <h2
-            className="pr-2 text-lg font-semibold leading-6 text-zinc-950 dark:text-zinc-50"
+            className="pr-2 text-lg font-semibold leading-6 text-zinc-950"
             id={titleId}
           >
             Waitlist Reward Distribution &amp; Redemption Terms
           </h2>
           <button
             aria-label="Close reward terms"
-            className="grid size-9 shrink-0 place-items-center rounded-full border border-zinc-200 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:focus-visible:ring-offset-zinc-900"
+            className="grid size-9 shrink-0 place-items-center rounded-full border border-zinc-200 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2"
             onClick={onClose}
             ref={closeButtonRef}
             type="button"
@@ -1624,10 +1719,10 @@ function WaitlistRewardTermsModal({
           </button>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto px-5 py-5 text-sm leading-6 text-zinc-600 dark:text-zinc-300 sm:px-6">
+        <div className="max-h-[60vh] overflow-y-auto px-5 py-5 text-sm leading-6 text-zinc-600 sm:px-6">
           <ul className="list-disc space-y-4 pl-5">
             <li>
-              <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+              <strong className="font-semibold text-zinc-900">
                 Conditional Grant:
               </strong>{" "}
               All signup and referral rewards accumulated during the waitlist phase are recorded
@@ -1635,7 +1730,7 @@ function WaitlistRewardTermsModal({
               official account activation.
             </li>
             <li>
-              <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+              <strong className="font-semibold text-zinc-900">
                 Mandatory Activation Actions:
               </strong>{" "}
               To transition an Estimated Balance to a Spendable Balance, the account holder must:
@@ -1655,7 +1750,7 @@ function WaitlistRewardTermsModal({
               </ol>
             </li>
             <li>
-              <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+              <strong className="font-semibold text-zinc-900">
                 Expiration Window:
               </strong>{" "}
               All unclaimed waitlist bonuses will permanently expire and return to the company
@@ -1664,7 +1759,7 @@ function WaitlistRewardTermsModal({
               user&apos;s primary country code region.
             </li>
             <li>
-              <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+              <strong className="font-semibold text-zinc-900">
                 Anti-Fraud Clause:
               </strong>{" "}
               The company reserves the absolute right to permanently freeze, erase, or void any
@@ -1675,20 +1770,20 @@ function WaitlistRewardTermsModal({
           {internationalRewards ? (
             <section
               aria-labelledby={`${titleId}-international`}
-              className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-700"
+              className="mt-6 border-t border-zinc-200 pt-5"
             >
               <h3
-                className="text-base font-semibold text-zinc-950 dark:text-zinc-50"
+                className="text-base font-semibold text-zinc-950"
                 id={`${titleId}-international`}
               >
                 International Reward Terms
               </h3>
-              <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-400">
+              <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-amber-700">
                 For members outside the African country reward program
               </p>
               <ul className="mt-4 list-disc space-y-3 pl-5">
                 <li>
-                  <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  <strong className="font-semibold text-zinc-900">
                     Estimated International Bonuses:
                   </strong>{" "}
                   Eligible international members receive an estimated{" "}
@@ -1697,7 +1792,7 @@ function WaitlistRewardTermsModal({
                   referral.
                 </li>
                 <li>
-                  <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  <strong className="font-semibold text-zinc-900">
                     Deposit and Transfer Required:
                   </strong>{" "}
                   Signup alone does not make either bonus redeemable. After launch, the
@@ -1706,7 +1801,7 @@ function WaitlistRewardTermsModal({
                   successful in-app transfer.
                 </li>
                 <li>
-                  <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  <strong className="font-semibold text-zinc-900">
                     Referral Qualification:
                   </strong>{" "}
                   A referral bonus remains estimated until the invited person registers
@@ -1714,7 +1809,7 @@ function WaitlistRewardTermsModal({
                   number, and completes the required launch verification steps.
                 </li>
                 <li>
-                  <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  <strong className="font-semibold text-zinc-900">
                     Availability:
                   </strong>{" "}
                   International rewards are subject to product availability, local law,
