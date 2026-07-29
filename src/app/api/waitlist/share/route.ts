@@ -1,5 +1,10 @@
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { getActiveRewardPolicy } from "@/lib/rewards";
 import { getRequestIp, hashPrivateValue } from "@/lib/waitlist/security";
+import {
+  getWaitlistShareMessage,
+  type ShareChannel,
+} from "@/lib/waitlist/share-messages";
 
 export const runtime = "nodejs";
 
@@ -84,7 +89,7 @@ export async function GET(request: Request) {
         }),
         supabase
           .from("waitlist_members")
-          .select("reward_currency, signup_reward_amount, referral_reward_amount")
+          .select("country_code")
           .eq("id", memberId)
           .eq("referral_code", referralCode.toUpperCase())
           .single(),
@@ -92,6 +97,14 @@ export async function GET(request: Request) {
 
     if (shareError || memberError || !shareToken || !member) {
       return Response.json({ error: "Could not open that share link." }, { status: 400 });
+    }
+    const rewardPolicy = await getActiveRewardPolicy(member.country_code);
+
+    if (!rewardPolicy) {
+      return Response.json(
+        { error: "Rewards are not available for this country." },
+        { status: 400 },
+      );
     }
 
     await supabase.rpc("record_waitlist_security_event", {
@@ -107,22 +120,20 @@ export async function GET(request: Request) {
       channel,
       shareToken,
     ).toString();
-    const launchReward = member.reward_currency
-      ? `${Number(member.signup_reward_amount).toLocaleString("en-US")} ${member.reward_currency}`
-      : "a launch reward";
-    const referralReward = member.reward_currency
-      ? `${Number(member.referral_reward_amount).toLocaleString("en-US")} ${member.reward_currency}`
-      : "a referral reward";
-    const shareText = `I joined the Finte waitlist. Join to get ${launchReward} when we launch, then earn ${referralReward} per referral.`;
+    const shareMessage = getWaitlistShareMessage(
+      channel as ShareChannel,
+      rewardPolicy,
+      trackedReferralUrl,
+    );
     const encodedUrl = encodeURIComponent(trackedReferralUrl);
-    const encodedText = encodeURIComponent(shareText);
+    const encodedText = encodeURIComponent(shareMessage.body);
     const outboundUrls: Record<string, string> = {
-      x: `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`,
-      facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`,
-      whatsapp: `https://wa.me/?text=${encodeURIComponent(`${shareText} ${trackedReferralUrl}`)}`,
-      telegram: `https://t.me/share/url?url=${encodedUrl}&text=${encodedText}`,
-      linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`,
-      email: `mailto:?subject=${encodeURIComponent("Join me on the Finte waitlist")}&body=${encodeURIComponent(`${shareText}\n\n${trackedReferralUrl}`)}`,
+      x: `https://twitter.com/intent/tweet?text=${encodedText}`,
+      facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}&quote=${encodedText}`,
+      whatsapp: `https://wa.me/?text=${encodedText}`,
+      telegram: `https://t.me/share/url?text=${encodedText}`,
+      linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}&summary=${encodedText}`,
+      email: `mailto:?subject=${encodeURIComponent(shareMessage.subject ?? "")}&body=${encodedText}`,
       other: trackedReferralUrl,
     };
 
