@@ -19,9 +19,13 @@ type ShareMessage = {
 
 export function getWaitlistShareMessage(
   channel: ShareChannel,
-  policy: RewardPolicy,
+  policy: RewardPolicy | null,
   referralLink: string,
 ): ShareMessage {
+  if (!policy) {
+    return getGeneralWaitlistShareMessage(channel, referralLink);
+  }
+
   const userSignupReward = formatRewardAmount(
     policy.signupReward,
     policy.currencyCode,
@@ -54,6 +58,38 @@ export function getWaitlistShareMessage(
         subject:
           "Join this international wallet waitlist with me (Free cash reward inside)",
         body: `Hey, I just signed up for the waitlist of a new international wallet built to stop currency devaluation and manage cross-border payments. They are matching early signups with guaranteed cash rewards. My entry is already logged, and if you sign up using my link, you will get a ${friendSignupReward} bonus locked in your vault for launch. You can join the waitlist directly on their website using my link here: ${referralLink}`,
+      };
+    default:
+      return { body: referralLink };
+  }
+}
+
+function getGeneralWaitlistShareMessage(
+  channel: ShareChannel,
+  referralLink: string,
+): ShareMessage {
+  switch (channel) {
+    case "whatsapp":
+    case "telegram":
+      return {
+        body: `I just signed up for a new international wallet built to receive and send money globally, protect cash from losing value, and make cross-border payments easier. Grab your spot before the queue closes: ${referralLink}`,
+      };
+    case "x":
+      return {
+        body: `Cross-border payments should be easier. I just joined the waitlist for an international wallet built to receive and send money globally and protect cash from losing value. Check it out: ${referralLink}`,
+      };
+    case "facebook":
+      return {
+        body: `I just signed up for a new international wallet built to make cross-border payments easier, receive and send money globally, and protect cash from losing value. Join the waitlist here: ${referralLink}`,
+      };
+    case "linkedin":
+      return {
+        body: `I just joined the waitlist for a new international wallet designed to simplify cross-border payments, help people receive and send money globally, and protect cash from losing value. Secure your access here: ${referralLink}`,
+      };
+    case "email":
+      return {
+        subject: "Join this international wallet waitlist with me",
+        body: `Hey, I just signed up for the waitlist of a new international wallet built to simplify cross-border payments, receive and send money globally, and protect cash from losing value. You can join directly using my link here: ${referralLink}`,
       };
     default:
       return { body: referralLink };
