@@ -100,13 +100,6 @@ export async function GET(request: Request) {
     }
     const rewardPolicy = await getActiveRewardPolicy(member.country_code);
 
-    if (!rewardPolicy) {
-      return Response.json(
-        { error: "Rewards are not available for this country." },
-        { status: 400 },
-      );
-    }
-
     await supabase.rpc("record_waitlist_security_event", {
       p_event_name: "share_destination_opened",
       p_member_id: memberId,
