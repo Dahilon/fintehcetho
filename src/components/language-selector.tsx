@@ -262,7 +262,37 @@ function applyGoogleTranslate(language: LanguageCode) {
   return true;
 }
 
+let domPatchedForGoogleTranslate = false;
+
+function patchDomForGoogleTranslate() {
+  if (domPatchedForGoogleTranslate) {
+    return;
+  }
+
+  domPatchedForGoogleTranslate = true;
+
+  const originalRemoveChild = Node.prototype.removeChild;
+  Node.prototype.removeChild = function (this: Node, child) {
+    if (child.parentNode !== this) {
+      return child;
+    }
+
+    return originalRemoveChild.call(this, child);
+  } as typeof Node.prototype.removeChild;
+
+  const originalInsertBefore = Node.prototype.insertBefore;
+  Node.prototype.insertBefore = function (this: Node, newNode, referenceNode) {
+    if (referenceNode && referenceNode.parentNode !== this) {
+      return newNode;
+    }
+
+    return originalInsertBefore.call(this, newNode, referenceNode);
+  } as typeof Node.prototype.insertBefore;
+}
+
 function loadGoogleTranslate(language: LanguageCode) {
+  patchDomForGoogleTranslate();
+
   window.googleTranslateElementInit = () => {
     const TranslateElement = window.google?.translate?.TranslateElement;
 

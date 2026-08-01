@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 import {
   CheckCircle2,
+  Coins,
   Copy,
   Gift,
   Link as LinkIcon,
@@ -1887,9 +1888,9 @@ function Features() {
                 </svg>
               </div>
               <div className="relative z-10 mt-6 space-y-2">
-                <h2 className="text-lg font-medium">24/7 Security</h2>
+                <h2 className="text-lg font-medium">Crypto Ready</h2>
                 <p className="text-sm text-muted-foreground">
-                  Protection that never sleeps.
+                  Send and receive USDC anywhere.
                 </p>
               </div>
             </CardContent>
@@ -2003,6 +2004,59 @@ function Features() {
                       {index % 2 === 1 ? <span className="block h-fit rounded border border-border px-2 py-1 text-xs shadow-sm">{city}</span> : null}
                     </div>
                   ))}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="relative col-span-full overflow-hidden">
+            <CardContent className="grid gap-8 pt-6 sm:grid-cols-2">
+              <div className="relative z-10 flex flex-col justify-between space-y-12 lg:space-y-6">
+                <div className="relative flex aspect-square size-12 rounded-full border border-border before:absolute before:-inset-2 before:rounded-full before:border before:border-border/60">
+                  <Coins className="m-auto size-6" strokeWidth={1} />
+                </div>
+                <div className="space-y-2">
+                  <h2 className="text-lg font-medium">Crypto &amp; Stablecoins</h2>
+                  <p className="max-w-md text-sm text-muted-foreground">
+                    Hold and receive USDC and other major stablecoins alongside your
+                    local currency, no separate exchange needed.
+                  </p>
+                </div>
+              </div>
+              <div className="rounded-tl-2xl relative -mb-6 -mr-6 mt-6 h-fit border-l border-t border-border p-6 py-6 sm:ml-6">
+                <div className="absolute left-3 top-2 flex gap-1">
+                  <span className="block size-2 rounded-full border border-border" />
+                  <span className="block size-2 rounded-full border border-border" />
+                  <span className="block size-2 rounded-full border border-border" />
+                </div>
+                <div className="mt-6 space-y-3 text-sm">
+                  <div className="flex items-center justify-between rounded-xl border border-border bg-muted/50 px-3 py-2">
+                    <span className="flex items-center gap-2">
+                      <span className="grid size-5 place-items-center rounded-full bg-background text-[10px] font-semibold shadow-sm ring-1 ring-border">
+                        $
+                      </span>
+                      USD Coin
+                    </span>
+                    <span className="font-medium">USDC</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border border-border bg-muted/50 px-3 py-2">
+                    <span className="flex items-center gap-2">
+                      <span className="grid size-5 place-items-center rounded-full bg-background text-[10px] font-semibold shadow-sm ring-1 ring-border">
+                        ₮
+                      </span>
+                      Tether
+                    </span>
+                    <span className="font-medium">USDT</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border border-border bg-muted/50 px-3 py-2">
+                    <span className="flex items-center gap-2">
+                      <span className="grid size-5 place-items-center rounded-full bg-background text-[10px] font-semibold shadow-sm ring-1 ring-border">
+                        ◈
+                      </span>
+                      Dai
+                    </span>
+                    <span className="font-medium">DAI</span>
+                  </div>
                 </div>
               </div>
             </CardContent>
