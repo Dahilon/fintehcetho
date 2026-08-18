@@ -1417,8 +1417,8 @@ function WaitlistSuccessCard({
       <ConfettiBurst key={entry.referralCode} />
       <div className="border-b border-zinc-200 bg-[linear-gradient(135deg,#f8fafc_0%,#ffffff_48%,#f1f5f9_100%)] px-5 py-6 sm:px-6">
         <div className="flex justify-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white/85 px-3 py-1 text-xs font-semibold text-amber-700 shadow-sm">
-            <CheckCircle2 className="size-3.5 text-zinc-500" strokeWidth={2} />
+          <span className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50/85 px-3 py-1 text-xs font-semibold text-blue-700 shadow-sm">
+            <CheckCircle2 className="size-3.5 text-blue-600" strokeWidth={2} />
             Thank you
           </span>
         </div>
@@ -1426,14 +1426,14 @@ function WaitlistSuccessCard({
           You&rsquo;re on the waitlist.
         </h2>
         <p className="mt-3 text-lg text-zinc-600 sm:text-xl">
-          <span className="font-semibold text-amber-700">
+          <span className="font-semibold text-blue-700">
             {publicPeopleAhead.toLocaleString("en-US")}
           </span>{" "}
           people ahead of you
         </p>
         <p className="mt-3 text-base font-semibold text-zinc-700 sm:text-lg">
           {referralIncentive}{" "}
-          <a className="font-semibold text-amber-700 underline-offset-4 hover:underline" href="#share-invite">
+          <a className="font-semibold text-blue-700 underline-offset-4 hover:underline" href="#share-invite">
             Share now
           </a>
         </p>
@@ -1599,7 +1599,7 @@ function WaitlistSuccessCard({
               </p>
             </div>
             <div className="shrink-0 text-right">
-              <p className="text-lg font-bold text-amber-700">
+              <p className="text-lg font-bold text-blue-700">
                 {entry.leaderboardPoints.toLocaleString("en-US")} points
               </p>
               <p className="text-xs font-semibold text-zinc-500">
@@ -1616,7 +1616,7 @@ function WaitlistSuccessCard({
             aria-valuenow={tierProgress}
           >
             <div
-              className="h-full rounded-full bg-amber-600 transition-[width] duration-700"
+              className="h-full rounded-full bg-blue-600 transition-[width] duration-700"
               style={{ width: `${tierProgress}%` }}
             />
           </div>
@@ -1631,7 +1631,7 @@ function WaitlistSuccessCard({
         </p>
         <div className="pt-1 text-center">
           <button
-            className="text-xs text-gray-400 underline transition-colors hover:text-gray-600 focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2"
+            className="text-xs text-gray-400 underline transition-colors hover:text-gray-600 focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
             onClick={() => {
               setTermsOpen(true);
             }}
@@ -1749,7 +1749,7 @@ function WaitlistRewardTermsModal({
           </h2>
           <button
             aria-label="Close reward terms"
-            className="grid size-9 shrink-0 place-items-center rounded-full border border-zinc-200 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2"
+            className="grid size-9 shrink-0 place-items-center rounded-full border border-zinc-200 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
             onClick={onClose}
             ref={closeButtonRef}
             type="button"
@@ -1817,7 +1817,7 @@ function WaitlistRewardTermsModal({
               >
                 International Reward Terms
               </h3>
-              <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-amber-700">
+              <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-blue-700">
                 For members outside the African country reward program
               </p>
               <ul className="mt-4 list-disc space-y-3 pl-5">
