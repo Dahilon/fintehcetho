@@ -2,6 +2,7 @@ import { readBoundedJson } from "@/lib/http/read-json";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { getActiveRewardPolicy } from "@/lib/rewards";
 import { getRequestIp, hashPrivateValue } from "@/lib/waitlist/security";
+import { getActiveWaitlistRewardCampaign } from "@/lib/waitlist/reward-campaign-server";
 import {
   getWaitlistShareMessage,
   type ShareChannel,
@@ -129,7 +130,10 @@ export async function GET(request: Request) {
     if (shareError || memberError || !shareToken || !member) {
       return Response.json({ error: "Could not open that share link." }, { status: 400 });
     }
-    const rewardPolicy = await getActiveRewardPolicy(member.country_code);
+    const [rewardPolicy, rewardCampaign] = await Promise.all([
+      getActiveRewardPolicy(member.country_code),
+      getActiveWaitlistRewardCampaign(),
+    ]);
 
     await supabase.rpc("record_waitlist_security_event", {
       p_event_name: "share_destination_opened",
@@ -147,6 +151,7 @@ export async function GET(request: Request) {
     const shareMessage = getWaitlistShareMessage(
       channel as ShareChannel,
       rewardPolicy,
+      rewardCampaign,
       trackedReferralUrl,
     );
     const encodedUrl = encodeURIComponent(trackedReferralUrl);

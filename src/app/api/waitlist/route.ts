@@ -12,8 +12,10 @@ import {
   verifyTurnstileToken,
 } from "@/lib/waitlist/security";
 import { validateCanonicalMobilePhone } from "@/lib/waitlist/phone-validation";
+import { getActiveWaitlistRewardCampaign } from "@/lib/waitlist/reward-campaign-server";
 import { getActiveRewardPolicy } from "@/lib/rewards";
 import type { RewardPolicy } from "@/lib/reward-policy";
+import type { WaitlistRewardCampaign } from "@/lib/waitlist/reward-campaign";
 
 export const runtime = "nodejs";
 
@@ -129,8 +131,10 @@ function hasHoneypotValue(value: unknown) {
 function waitlistStatusResponse(
   entry: Record<string, unknown>,
   rewardPolicy: RewardPolicy | null,
+  rewardCampaign: WaitlistRewardCampaign,
 ) {
   const qualifiedReferrals = Number(entry.qualified_referrals);
+  const leaderboardRank = Number(entry.leaderboard_rank);
   const signupReward = rewardPolicy
     ? rewardPolicy.signupReward
     : Number(entry.signup_reward);
@@ -161,7 +165,16 @@ function waitlistStatusResponse(
     referralsToNextTier: Number(entry.referrals_to_next_tier),
     priorityPoints: Number(entry.priority_points),
     leaderboardPoints: Number(entry.leaderboard_points),
-    leaderboardRank: Number(entry.leaderboard_rank),
+    leaderboardRank,
+    rewardCampaignKey: rewardCampaign.campaignKey,
+    rewardWinnerLimit: rewardCampaign.winnerLimit,
+    referralPointsPerQualifiedSignup:
+      rewardCampaign.pointsPerQualifiedReferral,
+    provisionalRewardEligible:
+      leaderboardRank > 0 && leaderboardRank <= rewardCampaign.winnerLimit,
+    rewardCampaignStatus: rewardCampaign.status,
+    rewardCampaignCutoffAt: rewardCampaign.cutoffAt,
+    rewardTermsVersion: rewardCampaign.termsVersion,
     rewardPolicyVersion: rewardPolicy?.version ?? null,
     rewardPolicyUpdatedAt: rewardPolicy?.updatedAt ?? null,
     rewardPolicyCode: rewardPolicy?.policyCode ?? null,
@@ -424,6 +437,7 @@ export async function POST(request: Request) {
         request.headers.get("cf-ipcountry") ??
         request.headers.get("x-country-code"),
     );
+    const rewardCampaign = await getActiveWaitlistRewardCampaign();
     const { data, error } = await supabase.rpc("join_waitlist_serialized", {
       p_phone_e164: parsedNumber.number,
       p_phone_hash: phoneHash,
@@ -436,7 +450,7 @@ export async function POST(request: Request) {
       p_acquisition_content: cleanOptionalText(acquisition.content),
       p_acquisition_term: cleanOptionalText(acquisition.term),
       p_landing_path: cleanOptionalText(acquisition.landingPath, 500),
-      p_consent_version: "waitlist-v1",
+      p_consent_version: rewardCampaign.termsVersion,
       p_metadata: {
         ip_hash: ipHash,
         ip_network_hash: ipNetworkHash,
@@ -569,7 +583,7 @@ export async function POST(request: Request) {
 
     return Response.json(
       {
-        ...waitlistStatusResponse(statusEntry, rewardPolicy),
+        ...waitlistStatusResponse(statusEntry, rewardPolicy, rewardCampaign),
         isNew: entry.is_new,
       },
       {
@@ -609,9 +623,12 @@ export async function GET(request: Request) {
     if (error || !entry) {
       return Response.json({ error: "Waitlist entry not found." }, { status: 404 });
     }
-    const rewardPolicy = await getActiveRewardPolicy(String(entry.country_code));
+    const [rewardPolicy, rewardCampaign] = await Promise.all([
+      getActiveRewardPolicy(String(entry.country_code)),
+      getActiveWaitlistRewardCampaign(),
+    ]);
 
-    return Response.json(waitlistStatusResponse(entry, rewardPolicy), {
+    return Response.json(waitlistStatusResponse(entry, rewardPolicy, rewardCampaign), {
       headers: { "Cache-Control": "no-store" },
     });
   } catch {

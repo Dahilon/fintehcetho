@@ -38,6 +38,10 @@ import {
   normalizeNationalPhoneDigits,
   validateNationalMobilePhone,
 } from "@/lib/waitlist/phone-validation";
+import {
+  WAITLIST_POINTS_PER_QUALIFIED_REFERRAL,
+  WAITLIST_REWARD_WINNER_LIMIT,
+} from "@/lib/waitlist/reward-campaign";
 
 const turnstileSiteKey =
   process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ??
@@ -103,6 +107,11 @@ type WaitlistEntry = {
   priorityPoints: number;
   leaderboardPoints: number;
   leaderboardRank: number;
+  rewardWinnerLimit: number;
+  referralPointsPerQualifiedSignup: number;
+  provisionalRewardEligible: boolean;
+  rewardCampaignStatus: "live" | "frozen" | "finalized";
+  rewardCampaignCutoffAt: string | null;
   isInternationalReward: boolean;
 };
 
@@ -131,13 +140,12 @@ type WaitlistApiResponse = {
   priorityPoints?: number;
   leaderboardPoints?: number;
   leaderboardRank?: number;
+  rewardWinnerLimit?: number;
+  referralPointsPerQualifiedSignup?: number;
+  provisionalRewardEligible?: boolean;
+  rewardCampaignStatus?: "live" | "frozen" | "finalized";
+  rewardCampaignCutoffAt?: string | null;
   isInternationalReward?: boolean;
-};
-
-type PublicWaitlistStats = {
-  count: number;
-  foundingGoal: number;
-  isActual: boolean;
 };
 
 type RewardPolicyApiResponse = {
@@ -163,6 +171,10 @@ function parseWaitlistEntry(result: WaitlistApiResponse): WaitlistEntry | null {
     || result.priorityPoints === undefined
     || result.leaderboardPoints === undefined
     || result.leaderboardRank === undefined
+    || result.rewardWinnerLimit === undefined
+    || result.referralPointsPerQualifiedSignup === undefined
+    || result.provisionalRewardEligible === undefined
+    || !result.rewardCampaignStatus
   ) {
     return null;
   }
@@ -190,6 +202,12 @@ function parseWaitlistEntry(result: WaitlistApiResponse): WaitlistEntry | null {
     priorityPoints: result.priorityPoints,
     leaderboardPoints: result.leaderboardPoints,
     leaderboardRank: result.leaderboardRank,
+    rewardWinnerLimit: result.rewardWinnerLimit,
+    referralPointsPerQualifiedSignup:
+      result.referralPointsPerQualifiedSignup,
+    provisionalRewardEligible: result.provisionalRewardEligible,
+    rewardCampaignStatus: result.rewardCampaignStatus,
+    rewardCampaignCutoffAt: result.rewardCampaignCutoffAt ?? null,
     isInternationalReward: result.isInternationalReward ?? false,
   };
 }
@@ -244,16 +262,6 @@ async function fetchWaitlistEntry(memberId: string, referralCode: string) {
     entry: response.ok ? parseWaitlistEntry(result) : null,
     notFound: response.status === 404,
   };
-}
-
-async function fetchPublicWaitlistStats() {
-  const response = await fetch("/api/waitlist/stats", { cache: "no-store" });
-
-  if (!response.ok) {
-    return null;
-  }
-
-  return (await response.json()) as PublicWaitlistStats;
 }
 
 async function fetchRewardPolicy(
@@ -584,15 +592,11 @@ export function HeroSection({
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [userMiddleNameConfirm, setUserMiddleNameConfirm] = useState("");
-  const [publicWaitlistStats, setPublicWaitlistStats] =
-    useState<PublicWaitlistStats>({
-      count: 2000,
-      foundingGoal: 2500,
-      isActual: false,
-    });
+  const [preSignupTermsOpen, setPreSignupTermsOpen] = useState(false);
   const [selectedRewardPolicy, setSelectedRewardPolicy] =
     useState<RewardPolicy | null>(null);
   const formStartedAt = React.useRef(0);
+  const preSignupTermsTriggerRef = React.useRef<HTMLButtonElement>(null);
   const hasManuallySelectedCountry = React.useRef(false);
   const selectedCountryOption =
     countryOptions.find((option) => option.iso === selectedCountry) ?? countryOptions[0];
@@ -603,6 +607,15 @@ export function HeroSection({
     selectedRewardPolicy?.countryCode === selectedCountry
     ? formatRewardAmount(
         selectedRewardPolicy.signupReward,
+        selectedRewardPolicy.currencyCode,
+        selectedRewardPolicy.currencyLocale,
+        selectedRewardPolicy.currencySymbol,
+      )
+    : null;
+  const selectedReferralRewardLabel =
+    selectedRewardPolicy?.countryCode === selectedCountry
+    ? formatRewardAmount(
+        selectedRewardPolicy.referralReward,
         selectedRewardPolicy.currencyCode,
         selectedRewardPolicy.currencyLocale,
         selectedRewardPolicy.currencySymbol,
@@ -673,36 +686,6 @@ export function HeroSection({
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [selectedCountry]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const refreshPublicStats = async () => {
-      try {
-        const stats = await fetchPublicWaitlistStats();
-
-        if (stats && !cancelled) {
-          setPublicWaitlistStats(stats);
-        }
-      } catch {
-        // Keep the last public count during temporary network failures.
-      }
-    };
-
-    void refreshPublicStats();
-    const handleVisibilityChange = () => {
-      if (!document.hidden) {
-        void refreshPublicStats();
-      }
-    };
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    return () => {
-      cancelled = true;
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, []);
 
   useEffect(() => {
     const storedIdentity = getStoredWaitlistIdentity();
@@ -891,11 +874,6 @@ export function HeroSection({
 
       setWaitlistEntry(entry);
       storeWaitlistIdentity(entry);
-      void fetchPublicWaitlistStats().then((stats) => {
-        if (stats) {
-          setPublicWaitlistStats(stats);
-        }
-      });
       setUsername(entry.preferredUsername ?? "");
       setSavedUsername(entry.preferredUsername ?? "");
       setCopiedReferralLink(false);
@@ -1062,7 +1040,7 @@ export function HeroSection({
                       ))}
                     </span>
                     <span className="text-sm font-medium text-foreground">
-                      {publicWaitlistStats.count.toLocaleString("en-US")}+ people on the waitlist
+                      {WAITLIST_REWARD_WINNER_LIMIT.toLocaleString("en-US")} reward spots worldwide
                     </span>
                   </Link>
 
@@ -1086,6 +1064,23 @@ export function HeroSection({
                     ) : (
                       "Join the waitlist."
                     )}
+                  </p>
+                  <p className="mx-auto mt-3 max-w-2xl text-balance text-sm text-muted-foreground sm:text-base">
+                    Only the final top {WAITLIST_REWARD_WINNER_LIMIT.toLocaleString("en-US")} by
+                    referral points can redeem rewards. Each successful unique signup through your
+                    link earns {WAITLIST_POINTS_PER_QUALIFIED_REFERRAL} points
+                    {selectedReferralRewardLabel ? (
+                      <>
+                        {" "}and adds an estimated +
+                        <span
+                          key={`${selectedCountry}-${selectedReferralRewardLabel}-referral`}
+                          className="font-semibold text-foreground animate-audience-word-in"
+                        >
+                          {selectedReferralRewardLabel}
+                        </span>
+                      </>
+                    ) : null}
+                    .
                   </p>
                 </AnimatedGroup>
 
@@ -1245,6 +1240,18 @@ export function HeroSection({
                       key={turnstileResetKey}
                       onTokenChange={setTurnstileToken}
                     />
+                    <p className="px-3 text-left text-xs text-muted-foreground">
+                      By joining, you agree to the{" "}
+                      <button
+                        className="font-medium text-foreground underline underline-offset-4 focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        onClick={() => setPreSignupTermsOpen(true)}
+                        ref={preSignupTermsTriggerRef}
+                        type="button"
+                      >
+                        Top {WAITLIST_REWARD_WINNER_LIMIT.toLocaleString("en-US")} Reward Terms
+                      </button>
+                      .
+                    </p>
                     <p id="waitlist-number-hint" className="sr-only">
                       The country code is already added before the phone number field.
                     </p>
@@ -1258,7 +1265,6 @@ export function HeroSection({
                     <WaitlistSuccessCard
                       copiedReferralLink={copiedReferralLink}
                       entry={waitlistEntry}
-                      publicPeopleAhead={publicWaitlistStats.count}
                       preferredName={username}
                       savedPreferredName={savedUsername}
                       onPreferredNameChange={handlePreferredUsernameChange}
@@ -1268,7 +1274,8 @@ export function HeroSection({
                   ) : (
                     <div className="mt-3 w-full max-w-2xl rounded-xl border border-border bg-background/75 px-3 py-2 text-center">
                       <p className="text-balance text-base font-semibold text-foreground sm:text-lg">
-                        Join the waitlist and reserve an estimated launch bonus 💸
+                        Top {WAITLIST_REWARD_WINNER_LIMIT.toLocaleString("en-US")} by referral points
+                        can redeem their estimated rewards 💸
                       </p>
                     </div>
                   )}
@@ -1279,6 +1286,25 @@ export function HeroSection({
         </section>
         <Features destinationName={destinationName} />
       </main>
+      {preSignupTermsOpen ? (
+        <WaitlistRewardTermsModal
+          internationalRewards={
+            selectedRewardPolicy?.isInternational &&
+            selectedSignupRewardLabel &&
+            selectedReferralRewardLabel
+              ? {
+                  signupReward: selectedSignupRewardLabel,
+                  referralReward: selectedReferralRewardLabel,
+                }
+              : null
+          }
+          pointsPerQualifiedReferral={WAITLIST_POINTS_PER_QUALIFIED_REFERRAL}
+          rewardWinnerLimit={WAITLIST_REWARD_WINNER_LIMIT}
+          cutoffAt={null}
+          onClose={() => setPreSignupTermsOpen(false)}
+          returnFocusRef={preSignupTermsTriggerRef}
+        />
+      ) : null}
     </>
   );
 }
@@ -1286,7 +1312,6 @@ export function HeroSection({
 type WaitlistSuccessCardProps = {
   entry: WaitlistEntry;
   copiedReferralLink: boolean;
-  publicPeopleAhead: number;
   preferredName: string;
   savedPreferredName: string;
   onPreferredNameChange: (value: string) => void;
@@ -1299,7 +1324,6 @@ type WaitlistSuccessCardProps = {
 function WaitlistSuccessCard({
   copiedReferralLink,
   entry,
-  publicPeopleAhead,
   preferredName,
   savedPreferredName,
   onPreferredNameChange,
@@ -1338,8 +1362,9 @@ function WaitlistSuccessCard({
       )
     : "Cash reward";
   const referralIncentive = entry.rewardCurrency
-    ? `Want a larger estimated bonus? Move up and reserve +${referralReward} per qualified referral.`
-    : "Want to move up? Invite friends who complete a qualified signup.";
+    ? `Each successful unique signup earns ${entry.referralPointsPerQualifiedSignup} points and adds an estimated +${referralReward}.`
+    : `Each successful unique signup earns ${entry.referralPointsPerQualifiedSignup} points.`;
+  const rankingIsFinal = entry.rewardCampaignStatus === "finalized";
   const nextTierReferralGoal =
     entry.qualifiedReferrals + entry.referralsToNextTier;
   const tierProgress = entry.nextTierName
@@ -1413,17 +1438,22 @@ function WaitlistSuccessCard({
         <div className="flex justify-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50/85 px-3 py-1 text-xs font-semibold text-blue-700 shadow-sm">
             <CheckCircle2 className="size-3.5 text-blue-600" strokeWidth={2} />
-            Thank you
+            Top {entry.rewardWinnerLimit.toLocaleString("en-US")} rewards
           </span>
         </div>
         <h2 className="mt-4 text-balance text-3xl font-semibold text-zinc-950 sm:text-4xl">
           You&rsquo;re on the waitlist.
         </h2>
         <p className="mt-3 text-lg text-zinc-600 sm:text-xl">
+          {rankingIsFinal ? "Final" : "Provisional"} reward rank{" "}
           <span className="font-semibold text-blue-700">
-            {publicPeopleAhead.toLocaleString("en-US")}
-          </span>{" "}
-          people ahead of you
+            #{entry.leaderboardRank.toLocaleString("en-US")}
+          </span>
+        </p>
+        <p className="mt-1 text-sm font-semibold text-zinc-700">
+          {entry.provisionalRewardEligible
+            ? `You are currently inside the top ${entry.rewardWinnerLimit.toLocaleString("en-US")} reward range.`
+            : `Invite successful signups to climb into the top ${entry.rewardWinnerLimit.toLocaleString("en-US")}.`}
         </p>
         <p className="mt-3 text-base font-semibold text-zinc-700 sm:text-lg">
           {referralIncentive}{" "}
@@ -1518,7 +1548,7 @@ function WaitlistSuccessCard({
                   {entry.rewardCurrency ? "+" : null}
                   {referralReward}
                 </p>
-                <p className="mt-0.5 text-xs text-zinc-600 sm:text-sm">per qualified referral</p>
+                <p className="mt-0.5 text-xs text-zinc-600 sm:text-sm">per successful unique signup</p>
               </div>
             </div>
           </div>
@@ -1532,7 +1562,7 @@ function WaitlistSuccessCard({
                 <p className="mt-1 text-xl font-semibold leading-tight text-zinc-950 sm:text-2xl">{currentReward}</p>
                 <p className="mt-0.5 text-xs text-zinc-600 sm:text-sm">
                   {entry.rewardCurrency ? "+" : null}
-                  {referralReward} per qualified referral
+                  {referralReward} per successful unique signup
                 </p>
               </div>
             </div>
@@ -1597,7 +1627,7 @@ function WaitlistSuccessCard({
                 {entry.leaderboardPoints.toLocaleString("en-US")} points
               </p>
               <p className="text-xs font-semibold text-zinc-500">
-                #{entry.leaderboardRank.toLocaleString("en-US")} on leaderboard
+                #{entry.leaderboardRank.toLocaleString("en-US")} provisional rank
               </p>
             </div>
           </div>
@@ -1615,13 +1645,15 @@ function WaitlistSuccessCard({
             />
           </div>
           <p className="mt-2 text-xs text-zinc-500">
-            Earn 100 points for every successful unique invite.
+            Earn {entry.referralPointsPerQualifiedSignup} points for every successful unique signup.
           </p>
         </div>
 
         <p className="text-balance text-xs text-zinc-500">
           All amounts are estimated until launch verification. Rewards become available after
           account activation, verification, first deposit, and a qualifying launch transaction.
+          Only the final top {entry.rewardWinnerLimit.toLocaleString("en-US")} eligible members can
+          redeem them.
         </p>
         <div className="pt-1 text-center">
           <button
@@ -1646,6 +1678,9 @@ function WaitlistSuccessCard({
                 }
               : null
           }
+          pointsPerQualifiedReferral={entry.referralPointsPerQualifiedSignup}
+          rewardWinnerLimit={entry.rewardWinnerLimit}
+          cutoffAt={entry.rewardCampaignCutoffAt}
           onClose={closeTerms}
           returnFocusRef={termsTriggerRef}
         />
@@ -1659,18 +1694,31 @@ type WaitlistRewardTermsModalProps = {
     signupReward: string;
     referralReward: string;
   } | null;
+  pointsPerQualifiedReferral: number;
+  rewardWinnerLimit: number;
+  cutoffAt: string | null;
   onClose: () => void;
   returnFocusRef: React.RefObject<HTMLButtonElement | null>;
 };
 
 function WaitlistRewardTermsModal({
   internationalRewards,
+  pointsPerQualifiedReferral,
+  rewardWinnerLimit,
+  cutoffAt,
   onClose,
   returnFocusRef,
 }: WaitlistRewardTermsModalProps) {
   const closeButtonRef = React.useRef<HTMLButtonElement>(null);
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const titleId = React.useId();
+  const cutoffLabel = cutoffAt
+    ? new Intl.DateTimeFormat("en-US", {
+        dateStyle: "long",
+        timeStyle: "short",
+        timeZone: "UTC",
+      }).format(new Date(cutoffAt))
+    : null;
 
   useEffect(() => {
     const previousBodyOverflow = document.body.style.overflow;
@@ -1760,7 +1808,38 @@ function WaitlistRewardTermsModal({
               </strong>{" "}
               All signup and referral rewards accumulated during the waitlist phase are recorded
               as &apos;Estimated Bonus Balances&apos; and hold no cash or legal value until
-              official account activation.
+              final campaign eligibility and official account activation are completed.
+            </li>
+            <li>
+              <strong className="font-semibold text-zinc-900">
+                Global Top {rewardWinnerLimit.toLocaleString("en-US")} Limit:
+              </strong>{" "}
+              Joining the waitlist does not guarantee a reward. Only the final top{" "}
+              {rewardWinnerLimit.toLocaleString("en-US")} eligible members worldwide, ranked by
+              qualified-referral points when the campaign is finalized, may redeem their
+              Estimated Bonus Balances.
+            </li>
+            <li>
+              <strong className="font-semibold text-zinc-900">
+                Points and Ranking:
+              </strong>{" "}
+              Each successful, unique waitlist signup completed through a member&rsquo;s referral
+              link adds {pointsPerQualifiedReferral} provisional leaderboard points and one
+              estimated country-specific referral bonus to the inviter. Sharing, opening, or
+              clicking a link without a completed signup earns nothing. Rankings shown before
+              finalization are provisional and can rise or fall as referrals qualify, are
+              rejected, or are reversed.
+            </li>
+            <li>
+              <strong className="font-semibold text-zinc-900">
+                Campaign Cutoff and Ties:
+              </strong>{" "}
+              {cutoffLabel
+                ? `The current waitlist cutoff is ${cutoffLabel} UTC.`
+                : "The official cutoff will be published on the website before the waitlist rankings close."}{" "}
+              At finalization, members with more qualified-referral points rank higher. Equal
+              point totals are ordered by the earlier original waitlist signup. If a member is
+              disqualified, the next eligible ranked member moves into the reward range.
             </li>
             <li>
               <strong className="font-semibold text-zinc-900">
@@ -1796,8 +1875,9 @@ function WaitlistRewardTermsModal({
                 Referral Qualification:
               </strong>{" "}
               Sharing or clicking a referral link alone does not qualify for a bonus. The invited
-              person must register through the member&rsquo;s unique link using a distinct eligible
-              mobile number, remain eligible under the anti-fraud rules, and complete identity
+              person must complete a new waitlist signup through the member&rsquo;s unique link using a
+              distinct eligible mobile number and remain eligible under the anti-fraud rules. The
+              referral reward remains estimated until the invited person completes identity
               verification, the minimum qualifying deposit, and one successful in-app P2P transfer
               within the applicable activation window.
             </li>
@@ -1829,7 +1909,7 @@ function WaitlistRewardTermsModal({
                   <strong className="font-semibold text-zinc-900">
                     Estimated International Bonuses:
                   </strong>{" "}
-                  Eligible international members receive an estimated{" "}
+                  International members who finish in the final reward range receive an estimated{" "}
                   {internationalRewards.signupReward} signup bonus and an estimated{" "}
                   {internationalRewards.referralReward} for each successful, unique
                   referral.
