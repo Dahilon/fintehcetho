@@ -1081,7 +1081,7 @@ export function HeroSection({
                         key={`${selectedCountry}-${selectedSignupRewardLabel}`}
                         className="inline-block animate-audience-word-in"
                       >
-                        Join the waitlist and earn {selectedSignupRewardLabel}.
+                        Join the waitlist and reserve an estimated {selectedSignupRewardLabel} launch bonus.
                       </span>
                     ) : (
                       "Join the waitlist."
@@ -1268,7 +1268,7 @@ export function HeroSection({
                   ) : (
                     <div className="mt-3 w-full max-w-2xl rounded-xl border border-border bg-background/75 px-3 py-2 text-center">
                       <p className="text-balance text-base font-semibold text-foreground sm:text-lg">
-                        Join the waitlist and get a cash reward on launch 💸
+                        Join the waitlist and reserve an estimated launch bonus 💸
                       </p>
                     </div>
                   )}
@@ -1338,8 +1338,8 @@ function WaitlistSuccessCard({
       )
     : "Cash reward";
   const referralIncentive = entry.rewardCurrency
-    ? `Want to earn more rewards? Move up and get +${referralReward} per friend.`
-    : "Want to earn more rewards? Share with friends to move up.";
+    ? `Want a larger estimated bonus? Move up and reserve +${referralReward} per qualified referral.`
+    : "Want to move up? Invite friends who complete a qualified signup.";
   const nextTierReferralGoal =
     entry.qualifiedReferrals + entry.referralsToNextTier;
   const tierProgress = entry.nextTierName
@@ -1518,7 +1518,7 @@ function WaitlistSuccessCard({
                   {entry.rewardCurrency ? "+" : null}
                   {referralReward}
                 </p>
-                <p className="mt-0.5 text-xs text-zinc-600 sm:text-sm">for each referral you add</p>
+                <p className="mt-0.5 text-xs text-zinc-600 sm:text-sm">per qualified referral</p>
               </div>
             </div>
           </div>
@@ -1532,7 +1532,7 @@ function WaitlistSuccessCard({
                 <p className="mt-1 text-xl font-semibold leading-tight text-zinc-950 sm:text-2xl">{currentReward}</p>
                 <p className="mt-0.5 text-xs text-zinc-600 sm:text-sm">
                   {entry.rewardCurrency ? "+" : null}
-                  {referralReward} per invite
+                  {referralReward} per qualified referral
                 </p>
               </div>
             </div>
@@ -1793,6 +1793,16 @@ function WaitlistRewardTermsModal({
             </li>
             <li>
               <strong className="font-semibold text-zinc-900">
+                Referral Qualification:
+              </strong>{" "}
+              Sharing or clicking a referral link alone does not qualify for a bonus. The invited
+              person must register through the member&rsquo;s unique link using a distinct eligible
+              mobile number, remain eligible under the anti-fraud rules, and complete identity
+              verification, the minimum qualifying deposit, and one successful in-app P2P transfer
+              within the applicable activation window.
+            </li>
+            <li>
+              <strong className="font-semibold text-zinc-900">
                 Anti-Fraud Clause:
               </strong>{" "}
               The company reserves the absolute right to permanently freeze, erase, or void any
@@ -1832,14 +1842,6 @@ function WaitlistRewardTermsModal({
                   member must complete identity verification, fund the account with at
                   least the local-currency equivalent of $2.00 USD, and complete one
                   successful in-app transfer.
-                </li>
-                <li>
-                  <strong className="font-semibold text-zinc-900">
-                    Referral Qualification:
-                  </strong>{" "}
-                  A referral bonus remains estimated until the invited person registers
-                  through the member&rsquo;s unique link, uses a distinct eligible phone
-                  number, and completes the required launch verification steps.
                 </li>
                 <li>
                   <strong className="font-semibold text-zinc-900">
