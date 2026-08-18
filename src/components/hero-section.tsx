@@ -1067,30 +1067,24 @@ export function HeroSection({
                   </Link>
 
                   <h1 className="mx-auto mt-8 max-w-5xl text-balance font-display text-7xl font-normal leading-[0.92] tracking-normal md:text-8xl lg:mt-16 xl:text-[7rem]">
-                    Get paid globally. Use your money in{" "}
-                    <span key={destinationName} className="inline-block animate-audience-word-in">
-                      {destinationName} instantly.
-                    </span>
+                    Get Paid Globally. Use It Locally.
                   </h1>
                   <p className="mx-auto mt-8 max-w-2xl text-balance text-lg text-muted-foreground">
-                    Receive USD from clients, employers, platforms, and family through your own
-                    global account. Keep it in USD, or move it to banks and wallets in{" "}
+                    Receive and hold USD, or move it to banks and wallets in{" "}
                     <span key={destinationName} className="animate-audience-word-in">
-                      {destinationName}
-                    </span>{" "}
-                    with transparent rates.{" "}
+                      {destinationName}.
+                    </span>
+                  </p>
+                  <p className="mx-auto mt-4 max-w-2xl text-balance text-lg font-semibold text-foreground">
                     {selectedSignupRewardLabel ? (
-                      <>
-                        Sign up with your number right now to instantly lock in your{" "}
-                        <strong
-                          key={selectedSignupRewardLabel}
-                          className="inline-block font-semibold text-foreground animate-audience-word-in"
-                        >
-                          {selectedSignupRewardLabel} registration reward.
-                        </strong>
-                      </>
+                      <span
+                        key={`${selectedCountry}-${selectedSignupRewardLabel}`}
+                        className="inline-block animate-audience-word-in"
+                      >
+                        Join the waitlist and earn {selectedSignupRewardLabel}.
+                      </span>
                     ) : (
-                      "Sign up with your number right now."
+                      "Join the waitlist."
                     )}
                   </p>
                 </AnimatedGroup>
