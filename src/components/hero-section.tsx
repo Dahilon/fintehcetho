@@ -8,7 +8,6 @@ import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 import {
   CheckCircle2,
-  Coins,
   Copy,
   Gift,
   Link as LinkIcon,
@@ -577,6 +576,7 @@ export function HeroSection({
   const [username, setUsername] = useState("");
   const [savedUsername, setSavedUsername] = useState("");
   const [number, setNumber] = useState("");
+  const [email, setEmail] = useState("");
   const [formMessage, setFormMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [waitlistEntry, setWaitlistEntry] = useState<WaitlistEntry | null>(null);
@@ -596,7 +596,9 @@ export function HeroSection({
   const hasManuallySelectedCountry = React.useRef(false);
   const selectedCountryOption =
     countryOptions.find((option) => option.iso === selectedCountry) ?? countryOptions[0];
-  const audienceName = africanAudienceNames[selectedCountry] ?? "Africans";
+  const destinationName = africanAudienceNames[selectedCountry]
+    ? selectedCountryOption.label
+    : "Africa";
   const selectedSignupRewardLabel =
     selectedRewardPolicy?.countryCode === selectedCountry
     ? formatRewardAmount(
@@ -826,6 +828,7 @@ export function HeroSection({
         },
         body: JSON.stringify({
           phoneNumber: phoneValidation.phoneNumber.number,
+          email: email.trim() || null,
           countryCode: submittedCountry,
           referralCode: searchParams.get("ref"),
           languageCode: window.navigator.language,
@@ -1064,14 +1067,18 @@ export function HeroSection({
                   </Link>
 
                   <h1 className="mx-auto mt-8 max-w-5xl text-balance font-display text-7xl font-normal leading-[0.92] tracking-normal md:text-8xl lg:mt-16 xl:text-[7rem]">
-                    Get paid from anywhere built for{" "}
-                    <span key={audienceName} className="inline-block animate-audience-word-in">
-                      {audienceName}.
+                    Get paid globally. Use your money in{" "}
+                    <span key={destinationName} className="inline-block animate-audience-word-in">
+                      {destinationName} instantly.
                     </span>
                   </h1>
                   <p className="mx-auto mt-8 max-w-2xl text-balance text-lg text-muted-foreground">
-                    Your global cross-border wallet to receive and send money anywhere and
-                    protect your cash from dropping in value.{" "}
+                    Receive USD from clients, employers, platforms, and family through your own
+                    global account. Keep it in USD, or move it to banks and wallets in{" "}
+                    <span key={destinationName} className="animate-audience-word-in">
+                      {destinationName}
+                    </span>{" "}
+                    with transparent rates.{" "}
                     {selectedSignupRewardLabel ? (
                       <>
                         Sign up with your number right now to instantly lock in your{" "}
@@ -1216,6 +1223,30 @@ export function HeroSection({
                         </span>
                       </Button>
                     </div>
+                    <div className="w-full">
+                      <label className="sr-only" htmlFor="waitlist-email">
+                        Email address (optional)
+                      </label>
+                      <input
+                        id="waitlist-email"
+                        name="email"
+                        type="email"
+                        inputMode="email"
+                        autoComplete="email"
+                        maxLength={254}
+                        value={email}
+                        onChange={(event) => {
+                          setEmail(event.target.value);
+                          setFormMessage("");
+                        }}
+                        placeholder="email address (optional, but recommended)"
+                        className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-base text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/30 sm:px-4 sm:text-sm"
+                      />
+                      <p className="px-3 pt-1.5 text-left text-xs text-muted-foreground">
+                        Add email for early-access and launch updates. Your phone number
+                        remains required.
+                      </p>
+                    </div>
                     <TurnstileWidget
                       key={turnstileResetKey}
                       onTokenChange={setTurnstileToken}
@@ -1252,7 +1283,7 @@ export function HeroSection({
             </div>
           </div>
         </section>
-        <Features />
+        <Features destinationName={destinationName} />
       </main>
     </>
   );
@@ -1833,7 +1864,7 @@ function WaitlistRewardTermsModal({
   );
 }
 
-function Features() {
+function Features({ destinationName }: { destinationName: string }) {
   return (
     <section className="relative overflow-hidden bg-transparent pb-20 pt-12 md:pb-32 md:pt-20">
       <div
@@ -1856,11 +1887,11 @@ function Features() {
                     fill="currentColor"
                   />
                 </svg>
-                <span className="mx-auto block w-fit text-5xl font-semibold text-foreground">7%</span>
+                <span className="mx-auto block w-fit text-5xl font-semibold text-foreground">$</span>
               </div>
-              <h2 className="mt-6 text-3xl font-semibold">Earn More</h2>
+              <h2 className="mt-6 text-3xl font-semibold">Your Global USD Account</h2>
               <p className="mt-2 max-w-52 text-sm text-muted-foreground">
-                On eligible savings.
+                Receive USD from employers, clients, family, and supported platforms.
               </p>
             </CardContent>
           </Card>
@@ -1888,9 +1919,9 @@ function Features() {
                 </svg>
               </div>
               <div className="relative z-10 mt-6 space-y-2">
-                <h2 className="text-lg font-medium">Crypto Ready</h2>
+                <h2 className="text-lg font-medium">Keep It in USD</h2>
                 <p className="text-sm text-muted-foreground">
-                  Send and receive USDC anywhere.
+                  Hold your earnings in USD and choose when to convert them.
                 </p>
               </div>
             </CardContent>
@@ -1910,9 +1941,14 @@ function Features() {
                 </svg>
               </div>
               <div className="relative z-10 mt-14 space-y-2 text-center">
-                <h2 className="text-lg font-medium">190+ Countries</h2>
+                <h2
+                  key={destinationName}
+                  className="text-lg font-medium animate-audience-word-in"
+                >
+                  Move Money to {destinationName}
+                </h2>
                 <p className="text-sm text-muted-foreground">
-                  Get paid from anywhere.
+                  Transfer to supported banks and mobile wallets in {destinationName}.
                 </p>
               </div>
             </CardContent>
@@ -1925,9 +1961,9 @@ function Features() {
                   <Shield className="m-auto size-5" strokeWidth={1} />
                 </div>
                 <div className="space-y-2">
-                  <h2 className="text-lg font-medium">1 Global Card</h2>
+                  <h2 className="text-lg font-medium">One Global Card</h2>
                   <p className="text-sm text-muted-foreground">
-                    Spend anywhere. Multiple currencies.
+                    Spend your available balance online and internationally.
                   </p>
                 </div>
               </div>
@@ -1941,29 +1977,29 @@ function Features() {
                   <div className="flex items-center justify-between rounded-xl border border-border bg-muted/50 px-3 py-2">
                     <span className="flex items-center gap-2">
                       <span className="grid size-5 place-items-center rounded-full bg-background text-xs shadow-sm ring-1 ring-border">
-                        🇪🇹
+                        🇺🇸
                       </span>
-                      Ethiopia
+                      United States
                     </span>
-                    <span className="font-medium">ETB</span>
+                    <span className="font-medium">USD</span>
                   </div>
                   <div className="flex items-center justify-between rounded-xl border border-border bg-muted/50 px-3 py-2">
                     <span className="flex items-center gap-2">
                       <span className="grid size-5 place-items-center rounded-full bg-background text-xs shadow-sm ring-1 ring-border">
                         🇬🇧
                       </span>
-                      London
+                      United Kingdom
                     </span>
                     <span className="font-medium">GBP</span>
                   </div>
                   <div className="flex items-center justify-between rounded-xl border border-border bg-muted/50 px-3 py-2">
                     <span className="flex items-center gap-2">
                       <span className="grid size-5 place-items-center rounded-full bg-background text-xs shadow-sm ring-1 ring-border">
-                        🇳🇬
+                        🇪🇺
                       </span>
-                      Nigeria
+                      Europe
                     </span>
-                    <span className="font-medium">NGN</span>
+                    <span className="font-medium">EUR</span>
                   </div>
                 </div>
               </div>
@@ -1977,33 +2013,35 @@ function Features() {
                   <Users className="m-auto size-6" strokeWidth={1} />
                 </div>
                 <div className="space-y-2">
-                  <h2 className="text-lg font-medium">54 Countries</h2>
+                  <h2 className="text-lg font-medium">Transparent Rates</h2>
                   <p className="text-sm text-muted-foreground">
-                    Built for all of Africa.
+                    See the rate, fee, and recipient amount before confirming.
                   </p>
                 </div>
               </div>
-              <div className="relative mt-6 before:absolute before:inset-0 before:mx-auto before:w-px before:bg-border sm:-my-6 sm:-mr-6">
-                <div className="relative flex h-full flex-col justify-center space-y-6 py-6">
-                  {[
-                    ["Accra", "/waitlist-avatars/avatar-1.webp"],
-                    ["Kigali", "/waitlist-avatars/avatar-3.webp"],
-                    ["Dakar", "/waitlist-avatars/avatar-5.webp"],
-                  ].map(([city, avatar], index) => (
-                    <div
-                      key={city}
-                      className={cn(
-                        "relative flex items-center gap-2",
-                        index % 2 === 0 ? "w-[calc(50%+0.875rem)] justify-end" : "ml-[calc(50%-1rem)]",
-                      )}
-                    >
-                      {index % 2 === 0 ? <span className="block h-fit rounded border border-border px-2 py-1 text-xs shadow-sm">{city}</span> : null}
-                      <div className="size-8 rounded-full ring-4 ring-background">
-                        <img className="size-full rounded-full object-cover grayscale" src={avatar} alt="" />
-                      </div>
-                      {index % 2 === 1 ? <span className="block h-fit rounded border border-border px-2 py-1 text-xs shadow-sm">{city}</span> : null}
-                    </div>
-                  ))}
+              <div className="rounded-tl-2xl relative -mb-6 -mr-6 mt-6 h-fit border-l border-t border-border p-6 py-6 sm:ml-6">
+                <div className="absolute left-3 top-2 flex gap-1">
+                  <span className="block size-2 rounded-full border border-border" />
+                  <span className="block size-2 rounded-full border border-border" />
+                  <span className="block size-2 rounded-full border border-border" />
+                </div>
+                <div className="mt-6 space-y-3 text-sm">
+                  <div className="flex items-center justify-between text-muted-foreground">
+                    <span>You received</span>
+                    <span className="font-medium text-foreground">$500.00</span>
+                  </div>
+                  <div className="flex items-center justify-between text-muted-foreground">
+                    <span>Total fee</span>
+                    <span className="font-medium text-foreground">Shown upfront</span>
+                  </div>
+                  <div className="flex items-center justify-between text-muted-foreground">
+                    <span>Exchange rate</span>
+                    <span className="font-medium text-foreground">Live quote</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border border-border bg-muted/50 px-3 py-2">
+                    <span>Recipient gets</span>
+                    <span className="font-medium">Exact ETB amount</span>
+                  </div>
                 </div>
               </div>
             </CardContent>
@@ -2013,13 +2051,13 @@ function Features() {
             <CardContent className="grid gap-8 pt-6 sm:grid-cols-2">
               <div className="relative z-10 flex flex-col justify-between space-y-12 lg:space-y-6">
                 <div className="relative flex aspect-square size-12 rounded-full border border-border before:absolute before:-inset-2 before:rounded-full before:border before:border-border/60">
-                  <Coins className="m-auto size-6" strokeWidth={1} />
+                  <CheckCircle2 className="m-auto size-6" strokeWidth={1} />
                 </div>
                 <div className="space-y-2">
-                  <h2 className="text-lg font-medium">Crypto &amp; Stablecoins</h2>
+                  <h2 className="text-lg font-medium">Delivered or Automatically Reversed</h2>
                   <p className="max-w-md text-sm text-muted-foreground">
-                    Hold and receive USDC and other major stablecoins alongside your
-                    local currency, no separate exchange needed.
+                    Every payout is designed to end confirmed by the recipient&rsquo;s bank or
+                    wallet, or automatically returned&mdash;never stuck between systems.
                   </p>
                 </div>
               </div>
@@ -2033,29 +2071,29 @@ function Features() {
                   <div className="flex items-center justify-between rounded-xl border border-border bg-muted/50 px-3 py-2">
                     <span className="flex items-center gap-2">
                       <span className="grid size-5 place-items-center rounded-full bg-background text-[10px] font-semibold shadow-sm ring-1 ring-border">
-                        $
+                        ✓
                       </span>
-                      USD Coin
+                      Funds Received
                     </span>
-                    <span className="font-medium">USDC</span>
+                    <span className="font-medium">Confirmed</span>
                   </div>
                   <div className="flex items-center justify-between rounded-xl border border-border bg-muted/50 px-3 py-2">
                     <span className="flex items-center gap-2">
                       <span className="grid size-5 place-items-center rounded-full bg-background text-[10px] font-semibold shadow-sm ring-1 ring-border">
-                        ₮
+                        ✓
                       </span>
-                      Tether
+                      ETB Reserved
                     </span>
-                    <span className="font-medium">USDT</span>
+                    <span className="font-medium">Ready</span>
                   </div>
                   <div className="flex items-center justify-between rounded-xl border border-border bg-muted/50 px-3 py-2">
                     <span className="flex items-center gap-2">
                       <span className="grid size-5 place-items-center rounded-full bg-background text-[10px] font-semibold shadow-sm ring-1 ring-border">
-                        ◈
+                        ✓
                       </span>
-                      Dai
+                      Payout Confirmed
                     </span>
-                    <span className="font-medium">DAI</span>
+                    <span className="font-medium">Delivered</span>
                   </div>
                 </div>
               </div>

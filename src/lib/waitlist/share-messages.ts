@@ -26,18 +26,6 @@ export function getWaitlistShareMessage(
     return getGeneralWaitlistShareMessage(channel, referralLink);
   }
 
-  const userSignupReward = formatRewardAmount(
-    policy.signupReward,
-    policy.currencyCode,
-    policy.currencyLocale,
-    policy.currencySymbol,
-  );
-  const friendSignupReward = formatRewardAmount(
-    policy.signupReward,
-    policy.currencyCode,
-    policy.currencyLocale,
-    policy.currencySymbol,
-  );
   const inviterReferralReward = formatRewardAmount(
     policy.referralReward,
     policy.currencyCode,
@@ -49,27 +37,26 @@ export function getWaitlistShareMessage(
     case "whatsapp":
     case "telegram":
       return {
-        body: `I just signed up for this new international wallet. I'm getting a free ${userSignupReward} cash reward locked in my vault to stop my money from losing value. If you sign up using my link below, you get a ${friendSignupReward} bonus too, and I earn ${inviterReferralReward} when your signup qualifies. Grab your spot before the queue closes: ${referralLink}`,
+        body: `I just joined the Peso waitlist 🌍💸\n\nPeso is building a global wallet for Africans to get paid across borders and hold more stable currencies. Join with my link to reserve your spot and lock in your country's estimated launch bonus after qualifying activation.\n\nI can earn an estimated ${inviterReferralReward} if your signup qualifies. Join here: ${referralLink}`,
       };
     case "x":
       return {
-        body: `Local currency drops are getting out of hand. 📉 I just signed up for an international wallet to freeze my cash value and bypass cross-border limits. Join via my link for a free ${friendSignupReward} launch reward. I earn ${inviterReferralReward} when your signup qualifies: ${referralLink}`,
+        body: `I joined the Peso waitlist 🌍—a global wallet being built for Africans to get paid across borders and hold more stable currencies. Join with my link to reserve your country's estimated launch bonus after qualifying activation: ${referralLink}`,
       };
     case "facebook":
       return {
-        body: `I just signed up for a new cross-border international wallet built to stop currency devaluation. They are giving out launch rewards to early members. I just claimed mine, and if you sign up using my referral link, you will secure an estimated ${friendSignupReward} bonus in your vault. I earn an estimated ${inviterReferralReward} when your signup qualifies. Join the waitlist here: ${referralLink}`,
+        body: `I just joined the Peso waitlist. Peso is building a global wallet for Africans to receive money across borders and hold more stable currencies. Join with my link to reserve your spot and lock in your country's estimated launch bonus after qualifying activation. I can earn an estimated ${inviterReferralReward} if your signup qualifies: ${referralLink}`,
       };
     case "linkedin":
       return {
         body: policy.isInternational
-          ? `I just signed up for a new international wallet designed to simplify cross-border payments and protect cash from losing value. Registering via my link secures an estimated ${friendSignupReward} registration credit in your vault, and I earn an estimated ${inviterReferralReward} when the signup qualifies. Secure your access profile here: ${referralLink}`
-          : `I just signed up for a new international wallet designed to fix cross-border payment limits and eliminate local currency devaluation for African freelancers. Registering via my link secures an estimated ${friendSignupReward} registration credit in your vault, and I earn an estimated ${inviterReferralReward} when the signup qualifies. Secure your access profile here: ${referralLink}`,
+          ? `I joined the Peso waitlist. Peso is building a global wallet designed to make cross-border payments and holding more stable currencies easier. Join with my link to reserve your spot and qualify for your country's estimated launch bonus after activation. I can earn an estimated ${inviterReferralReward} if your signup qualifies: ${referralLink}`
+          : `I joined the Peso waitlist. Peso is building a global wallet for Africans to receive money across borders and hold more stable currencies. Join with my link to reserve your spot and qualify for your country's estimated launch bonus after activation. I can earn an estimated ${inviterReferralReward} if your signup qualifies: ${referralLink}`,
       };
     case "email":
       return {
-        subject:
-          "Join this international wallet waitlist with me (Free cash reward inside)",
-        body: `Hey, I just signed up for the waitlist of a new international wallet built to stop currency devaluation and manage cross-border payments. My entry is already logged, and if you sign up using my link, you will get an estimated ${friendSignupReward} bonus locked in your vault for launch. I earn an estimated ${inviterReferralReward} when your signup qualifies. You can join the waitlist directly on their website using my link here: ${referralLink}`,
+        subject: "Join me on the Peso waitlist—reserve your country's launch bonus",
+        body: `Hey,\n\nI just joined the Peso waitlist. Peso is building a global wallet for Africans to receive money across borders and hold more stable currencies.\n\nJoin with my link to reserve your spot and lock in your country's estimated launch bonus after qualifying activation. I can earn an estimated ${inviterReferralReward} if your signup qualifies.\n\nJoin here: ${referralLink}`,
       };
     default:
       return { body: referralLink };
@@ -84,24 +71,24 @@ function getGeneralWaitlistShareMessage(
     case "whatsapp":
     case "telegram":
       return {
-        body: `I just signed up for a new international wallet built to receive and send money globally, protect cash from losing value, and make cross-border payments easier. Grab your spot before the queue closes: ${referralLink}`,
+        body: `I just joined the Peso waitlist 🌍\n\nPeso is building a global wallet for Africans to get paid across borders and hold more stable currencies. Reserve your spot here: ${referralLink}`,
       };
     case "x":
       return {
-        body: `Cross-border payments should be easier. I just joined the waitlist for an international wallet built to receive and send money globally and protect cash from losing value. Check it out: ${referralLink}`,
+        body: `I joined the Peso waitlist 🌍—a global wallet being built for Africans to get paid across borders and hold more stable currencies. Reserve your spot: ${referralLink}`,
       };
     case "facebook":
       return {
-        body: `I just signed up for a new international wallet built to make cross-border payments easier, receive and send money globally, and protect cash from losing value. Join the waitlist here: ${referralLink}`,
+        body: `I just joined the Peso waitlist. Peso is building a global wallet for Africans to receive money across borders and hold more stable currencies. Reserve your spot here: ${referralLink}`,
       };
     case "linkedin":
       return {
-        body: `I just joined the waitlist for a new international wallet designed to simplify cross-border payments, help people receive and send money globally, and protect cash from losing value. Secure your access here: ${referralLink}`,
+        body: `I joined the Peso waitlist. Peso is building a global wallet designed to make cross-border payments and holding more stable currencies easier. Reserve your spot here: ${referralLink}`,
       };
     case "email":
       return {
-        subject: "Join this international wallet waitlist with me",
-        body: `Hey, I just signed up for the waitlist of a new international wallet built to simplify cross-border payments, receive and send money globally, and protect cash from losing value. You can join directly using my link here: ${referralLink}`,
+        subject: "Join me on the Peso waitlist",
+        body: `Hey,\n\nI just joined the Peso waitlist. Peso is building a global wallet for Africans to receive money across borders and hold more stable currencies.\n\nReserve your spot here: ${referralLink}`,
       };
     default:
       return { body: referralLink };

@@ -19,6 +19,7 @@ export const runtime = "nodejs";
 
 type JoinWaitlistBody = {
   phoneNumber: string;
+  email?: string | null;
   countryCode: string;
   referralCode?: string | null;
   languageCode?: string | null;
@@ -66,6 +67,7 @@ function isJoinWaitlistBody(value: unknown): value is JoinWaitlistBody {
   }
 
   const optionalStringFields = [
+    "email",
     "referralCode",
     "languageCode",
     "timezoneName",
@@ -176,6 +178,27 @@ function cleanOptionalText(value: unknown, maximumLength = 160) {
   return cleanedValue ? cleanedValue.slice(0, maximumLength) : null;
 }
 
+function cleanOptionalEmail(value: unknown) {
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+
+  if (typeof value !== "string") {
+    return undefined;
+  }
+
+  const normalizedEmail = value.trim().toLowerCase();
+
+  if (
+    normalizedEmail.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+  ) {
+    return undefined;
+  }
+
+  return normalizedEmail;
+}
+
 function cleanCountryCode(value: string | null) {
   const countryCode = value?.toUpperCase();
   return countryCode && /^[A-Z]{2}$/.test(countryCode) ? countryCode : null;
@@ -213,6 +236,15 @@ export async function POST(request: Request) {
     }
 
     const body = parsedBody.body;
+    const email = cleanOptionalEmail(body.email);
+
+    if (email === undefined) {
+      return Response.json(
+        { error: "Enter a valid email address or leave it blank." },
+        { status: 400 },
+      );
+    }
+
     const acquisition = body.acquisition ?? {};
     const forwardedIp = getRequestIp(request);
     const ipNetworkIdentity = getIpNetworkIdentity(forwardedIp);
@@ -444,6 +476,49 @@ export async function POST(request: Request) {
         { error: "We could not save your waitlist spot. Please try again." },
         { status: 500 },
       );
+    }
+
+    if (email) {
+      const { data: memberData, error: memberReadError } = await supabase
+        .from("waitlist_members")
+        .select("metadata")
+        .eq("id", entry.member_id)
+        .single();
+
+      if (memberReadError) {
+        console.error("Waitlist email metadata read failed", memberReadError.code);
+        return Response.json(
+          {
+            error:
+              "Your spot was saved, but we could not save your email. Please try again.",
+          },
+          { status: 500 },
+        );
+      }
+
+      const existingMetadata = isRecord(memberData?.metadata)
+        ? memberData.metadata
+        : {};
+      const { error: emailError } = await supabase
+        .from("waitlist_members")
+        .update({
+          metadata: {
+            ...existingMetadata,
+            contact_email: email,
+          },
+        })
+        .eq("id", entry.member_id);
+
+      if (emailError) {
+        console.error("Waitlist email save failed", emailError.code);
+        return Response.json(
+          {
+            error:
+              "Your spot was saved, but we could not save your email. Please try again.",
+          },
+          { status: 500 },
+        );
+      }
     }
 
     await supabase.rpc("record_waitlist_security_event", {
