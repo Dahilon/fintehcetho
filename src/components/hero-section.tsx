@@ -523,6 +523,78 @@ function getWaitlistDeviceId() {
   return deviceId;
 }
 
+const firstTouchStorageKey = "finte-waitlist-first-touch";
+
+type FirstTouchAttribution = {
+  source: string | null;
+  medium: string | null;
+  campaign: string | null;
+  content: string | null;
+  term: string | null;
+  landingPath: string | null;
+  initialReferrer: string | null;
+};
+
+function captureFirstTouchAttribution() {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    if (window.localStorage.getItem(firstTouchStorageKey)) {
+      return;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const attribution: FirstTouchAttribution = {
+      source: params.get("utm_source"),
+      medium: params.get("utm_medium"),
+      campaign: params.get("utm_campaign"),
+      content: params.get("utm_content"),
+      term: params.get("utm_term"),
+      landingPath: `${window.location.pathname}${window.location.search}`,
+      initialReferrer: document.referrer || null,
+    };
+
+    const hasSignal =
+      attribution.source ||
+      attribution.medium ||
+      attribution.campaign ||
+      attribution.content ||
+      attribution.term ||
+      attribution.initialReferrer;
+
+    if (!hasSignal) {
+      return;
+    }
+
+    window.localStorage.setItem(
+      firstTouchStorageKey,
+      JSON.stringify(attribution),
+    );
+  } catch {
+    // Storage unavailable (private mode, blocked cookies) — skip silently.
+  }
+}
+
+function getFirstTouchAttribution(): FirstTouchAttribution | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  try {
+    const storedValue = window.localStorage.getItem(firstTouchStorageKey);
+
+    if (!storedValue) {
+      return null;
+    }
+
+    return JSON.parse(storedValue) as FirstTouchAttribution;
+  } catch {
+    return null;
+  }
+}
+
 function TurnstileWidget({
   onTokenChange,
 }: {
@@ -626,6 +698,7 @@ export function HeroSection({
 
   useEffect(() => {
     formStartedAt.current = Date.now();
+    captureFirstTouchAttribution();
     const controller = new AbortController();
     const frame = window.requestAnimationFrame(async () => {
       const browserCountry = getBrowserCountry(countryOptions);
@@ -799,6 +872,7 @@ export function HeroSection({
     }
 
     const searchParams = new URLSearchParams(window.location.search);
+    const firstTouch = getFirstTouchAttribution();
 
     setIsSubmitting(true);
     setFormMessage("");
@@ -824,13 +898,17 @@ export function HeroSection({
           formStartedAt: formStartedAt.current,
           userMiddleNameConfirm,
           acquisition: {
-            source: searchParams.get("utm_source"),
-            medium: searchParams.get("utm_medium"),
-            campaign: searchParams.get("utm_campaign"),
-            content: searchParams.get("utm_content"),
-            term: searchParams.get("utm_term"),
-            landingPath: `${window.location.pathname}${window.location.search}`,
-            initialReferrer: document.referrer,
+            source: searchParams.get("utm_source") ?? firstTouch?.source ?? null,
+            medium: searchParams.get("utm_medium") ?? firstTouch?.medium ?? null,
+            campaign:
+              searchParams.get("utm_campaign") ?? firstTouch?.campaign ?? null,
+            content:
+              searchParams.get("utm_content") ?? firstTouch?.content ?? null,
+            term: searchParams.get("utm_term") ?? firstTouch?.term ?? null,
+            landingPath:
+              firstTouch?.landingPath ??
+              `${window.location.pathname}${window.location.search}`,
+            initialReferrer: document.referrer || firstTouch?.initialReferrer || null,
           },
         }),
       });
