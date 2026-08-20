@@ -1143,23 +1143,6 @@ export function HeroSection({
                       "Join the waitlist."
                     )}
                   </p>
-                  <p className="mx-auto mt-3 max-w-2xl text-balance text-sm text-muted-foreground sm:text-base">
-                    Only the final top {WAITLIST_REWARD_WINNER_LIMIT.toLocaleString("en-US")} by
-                    referral points can redeem rewards. Each successful unique signup through your
-                    link earns {WAITLIST_POINTS_PER_QUALIFIED_REFERRAL} points
-                    {selectedReferralRewardLabel ? (
-                      <>
-                        {" "}and adds an estimated +
-                        <span
-                          key={`${selectedCountry}-${selectedReferralRewardLabel}-referral`}
-                          className="font-semibold text-foreground animate-audience-word-in"
-                        >
-                          {selectedReferralRewardLabel}
-                        </span>
-                      </>
-                    ) : null}
-                    .
-                  </p>
                 </AnimatedGroup>
 
                 <AnimatedGroup
