@@ -2031,7 +2031,7 @@ function Features({ destinationName }: { destinationName: string }) {
           </Card>
 
           <Card className="relative col-span-full overflow-hidden lg:col-span-3">
-            <CardContent className="grid gap-8 pt-6 sm:grid-cols-2">
+            <CardContent className="grid gap-8 pt-6 sm:grid-cols-2 lg:grid-cols-1">
               <div className="relative z-10 flex flex-col justify-between space-y-12 lg:space-y-6">
                 <div className="relative flex aspect-square size-12 rounded-full border border-border before:absolute before:-inset-2 before:rounded-full before:border before:border-border/60">
                   <Shield className="m-auto size-5" strokeWidth={1} />
@@ -2083,7 +2083,7 @@ function Features({ destinationName }: { destinationName: string }) {
           </Card>
 
           <Card className="relative col-span-full overflow-hidden lg:col-span-3">
-            <CardContent className="grid h-full gap-8 pt-6 sm:grid-cols-2">
+            <CardContent className="grid h-full gap-8 pt-6 sm:grid-cols-2 lg:grid-cols-1">
               <div className="relative z-10 flex flex-col justify-between space-y-12 lg:space-y-6">
                 <div className="relative flex aspect-square size-12 rounded-full border border-border before:absolute before:-inset-2 before:rounded-full before:border before:border-border/60">
                   <Users className="m-auto size-6" strokeWidth={1} />
