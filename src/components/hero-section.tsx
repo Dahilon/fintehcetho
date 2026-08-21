@@ -1068,7 +1068,7 @@ export function HeroSection({
   return (
     <>
       <HeroHeader />
-      <main className="relative isolate w-full max-w-full overflow-x-hidden bg-background">
+      <main className="relative isolate w-full max-w-full overflow-x-hidden bg-background before:pointer-events-none before:fixed before:inset-0 before:z-[-5] before:content-[''] before:bg-[#5275B2] before:opacity-50 before:mix-blend-color">
         <video
           aria-hidden="true"
           autoPlay
